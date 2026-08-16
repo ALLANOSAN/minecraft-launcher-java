@@ -380,7 +380,7 @@
                                         focusTraversable="false" maxWidth="Infinity">
                                     <text>Usar no Minecraft</text>
                                 </Button>
-                                <Label text="Aplica a skin na sua conta Microsoft. Conta offline não tem skin na Mojang."
+                                <Label text="Conta Microsoft: troca a skin na sua conta. Conta offline: instala a skin como resource pack no perfil ativo — vale no seu jogo, mas em servidor online os outros veem a skin padrão."
                                        styleClass="form-hint" wrapText="true" maxWidth="Infinity"/>
                             </VBox>
                         </VBox>

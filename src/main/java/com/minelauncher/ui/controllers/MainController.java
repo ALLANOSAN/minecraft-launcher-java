@@ -880,9 +880,16 @@ public class MainController implements Initializable {
         }
 
         GameProfile account = SettingsManager.getInstance().getSelectedAccount();
-        statusLabel.setText("Enviando skin para a Mojang...");
         progressBar.setProgress(-1);
 
+        // Conta offline não existe na Mojang: a skin entra pelo resource pack
+        // do perfil, que é o que o jogo usa para desenhar a skin padrão.
+        if (account == null || !account.isMicrosoft()) {
+            applySkinAsResourcePack();
+            return;
+        }
+
+        statusLabel.setText("Enviando skin para a Mojang...");
         new Thread(() -> {
             GameProfile renewed;
             try {
@@ -905,6 +912,32 @@ public class MainController implements Initializable {
                         }
                     });
         }, "skin-upload").start();
+    }
+
+    /** Caminho offline: skin vira resource pack do perfil ativo. */
+    private void applySkinAsResourcePack() {
+        LaunchProfile profile = profileManager.getActiveProfile();
+        if (profile == null) {
+            showSkinUploadResult(false, "Selecione um perfil antes de aplicar a skin.");
+            return;
+        }
+
+        File gameDir = com.minelauncher.utils.ProfilePaths.gameDir(
+                SettingsManager.getInstance().getBaseDir(), profile);
+        statusLabel.setText("Aplicando skin no perfil " + profile.getName() + "...");
+
+        new Thread(() -> {
+            try {
+                skinManager.applyAsResourcePack(gameDir, currentSkinData.getImage(),
+                        profile.getGameVersion());
+                showSkinUploadResult(true,
+                        "Skin aplicada no perfil " + profile.getName()
+                                + " (resource pack). Vale no seu jogo; em servidor online "
+                                + "os outros continuam vendo a skin padrão.");
+            } catch (Exception e) {
+                showSkinUploadResult(false, "Não foi possível aplicar a skin: " + e.getMessage());
+            }
+        }, "skin-resourcepack").start();
     }
 
     private void showSkinUploadResult(boolean ok, String message) {

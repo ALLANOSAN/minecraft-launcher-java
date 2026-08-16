@@ -101,6 +101,33 @@ public class SkinManager {
         });
     }
 
+    /**
+     * Usa a skin no jogo sem conta Microsoft: grava o resource pack no perfil
+     * e o deixa ligado no {@code options.txt}.
+     *
+     * <p>Vale no cliente do próprio jogador — em servidor online os outros
+     * continuam vendo a skin padrão, porque quem serve a skin dos outros é o
+     * servidor de sessão da Mojang.
+     *
+     * @return caminho do pack gravado
+     */
+    public Path applyAsResourcePack(File gameDir, Image skin, String mcVersion) throws IOException {
+        if (skin == null) {
+            throw new IllegalStateException("Nenhuma skin carregada para aplicar.");
+        }
+        SkinUpload.requireValidSize((int) skin.getWidth(), (int) skin.getHeight());
+
+        Path pack = OfflineSkinPack.write(
+                gameDir.toPath().resolve("resourcepacks"), toPngBytes(skin), mcVersion);
+
+        Path options = gameDir.toPath().resolve("options.txt");
+        String current = Files.exists(options) ? Files.readString(options) : "";
+        Files.writeString(options, OfflineSkinPack.enableInOptions(current, OfflineSkinPack.PACK_FILE));
+
+        LOG.info("Skin aplicada como resource pack em {}", gameDir);
+        return pack;
+    }
+
     /** Braço fino? Skin antiga (64x32) é sempre clássica. */
     private static boolean isSlim(Image skin) {
         if (SkinLayout.isLegacy((int) skin.getWidth(), (int) skin.getHeight())) return false;
