@@ -13,6 +13,7 @@ import java.lang.reflect.Type;
 import java.nio.file.Files;
 import java.util.*;
 import java.util.Optional; // HIGH-14
+import java.util.Properties;
 
 public class SettingsManager {
 
@@ -28,8 +29,6 @@ public class SettingsManager {
     private final File baseDir;
     private final File settingsFile;
     private final File accountsFile;
-    private final com.minelauncher.utils.ConfigLoader configLoader;
-
     // Configurações
     private String selectedAccountUuid;
     private List<GameProfile> accounts = new ArrayList<>();
@@ -63,11 +62,20 @@ public class SettingsManager {
         settingsFile = new File(baseDir, "launcher_settings.json");
         accountsFile = new File(baseDir, "launcher_accounts.json");
         
-        this.configLoader = new com.minelauncher.utils.ConfigLoader(baseDir.getAbsolutePath());
-        this.curseForgeProxyUrl = configLoader.getProperty("curseforge.proxy.url", "https://minecraft-launcher-java.vercel.app/api/cf");
-        this.modrinthApiUrl = configLoader.getProperty("modrinth.api.url", "https://api.modrinth.com/v2");
-        this.errorReportUrl = configLoader.getProperty("error.report.url", "");
-        this.backupPath = configLoader.getProperty("backup.path", "");
+        // ponytail: inlined from ConfigLoader — single-use wrapper around Properties.load()
+        Properties props = new Properties();
+        File propsFile = new File(baseDir, "launcher.properties");
+        if (propsFile.exists()) {
+            try (FileInputStream fis = new FileInputStream(propsFile)) {
+                props.load(fis);
+            } catch (IOException e) {
+                // quiet
+            }
+        }
+        this.curseForgeProxyUrl = props.getProperty("curseforge.proxy.url", "https://minecraft-launcher-java.vercel.app/api/cf");
+        this.modrinthApiUrl = props.getProperty("modrinth.api.url", "https://api.modrinth.com/v2");
+        this.errorReportUrl = props.getProperty("error.report.url", "");
+        this.backupPath = props.getProperty("backup.path", "");
 
         LOG.info("Diretório base: {}", baseDir.getAbsolutePath());
 

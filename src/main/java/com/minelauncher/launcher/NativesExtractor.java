@@ -61,19 +61,19 @@ public class NativesExtractor {
         File nativesDir = new File(baseDir, "versions/" + versionId + "/natives");
         nativesDir.mkdirs();
 
+        // A key de natives no JSON é "linux"/"windows"/"osx" (getOSKey),
+        // não a key de runtime da Mojang ("linux-x64"). Usar a errada
+        // fazia nenhum native ser encontrado e o LWJGL falhar.
+        String osKey = PlatformUtil.getOSKey();
+
         List<File> nativeJars = new ArrayList<>();
         for (VersionDetail.Library lib : detail.getLibraries()) {
-            if (!lib.isAllowed() || lib.getNatives() == null) continue;
-            if (lib.getDownloads() == null || lib.getDownloads().getClassifiers() == null) continue;
+            if (!lib.isAllowed()) continue;
 
-            String osKey = PlatformUtil.getOSKey();
-            String classifier = lib.getNatives().get(osKey);
-            if (classifier == null) continue;
+            String nativePath = lib.resolveNativePath(osKey);
+            if (nativePath == null) continue;
 
-            VersionDetail.DownloadFile nativeFile = lib.getDownloads().getClassifiers().get(classifier);
-            if (nativeFile == null) continue;
-
-            File jarFile = new File(baseDir, "libraries/" + nativeFile.getPath());
+            File jarFile = new File(baseDir, "libraries/" + nativePath);
             if (jarFile.exists()) nativeJars.add(jarFile);
         }
 

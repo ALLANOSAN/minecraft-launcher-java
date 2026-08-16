@@ -19,11 +19,13 @@ public class ProfileManager {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     private final File profilesFile;
+    private final File baseDir;
     private final List<LaunchProfile> profiles;
     private String activeProfileName;
 
     public ProfileManager(File baseDir) {
         // Usar arquivo separado para não conflitar com launcher oficial
+        this.baseDir = baseDir;
         this.profilesFile = new File(baseDir, "mine_launcher_profiles.json");
         this.profiles = new ArrayList<>();
         load();
@@ -40,6 +42,12 @@ public class ProfileManager {
                     profiles.addAll(data.profiles);
                     activeProfileName = data.selectedProfile;
                 }
+                // ponytail: gameDir padrão para perfis existentes sem diretório próprio
+                for (LaunchProfile p : profiles) {
+                    if (p.getGameDir() == null || p.getGameDir().isEmpty()) {
+                        p.setGameDir("profiles/" + p.getName());
+                    }
+                }
                 if (activeProfileName == null && !profiles.isEmpty()) {
                     activeProfileName = profiles.get(0).getName();
                 }
@@ -54,6 +62,7 @@ public class ProfileManager {
         // Removido o importFromOfficialLauncher() automático para evitar re-importar perfis deletados.
         if (profiles.isEmpty()) {
             LaunchProfile defaultProfile = new LaunchProfile("Default", "1.21");
+            defaultProfile.setGameDir("profiles/" + defaultProfile.getName());
             profiles.add(defaultProfile);
             activeProfileName = defaultProfile.getName();
         }
@@ -87,6 +96,10 @@ public class ProfileManager {
     }
 
     public void addProfile(LaunchProfile profile) {
+        // ponytail: gameDir padrão = profiles/<nome>
+        if (profile.getGameDir() == null || profile.getGameDir().isEmpty()) {
+            profile.setGameDir("profiles/" + profile.getName());
+        }
         profiles.add(profile);
         if (activeProfileName == null) activeProfileName = profile.getName();
         save();
@@ -112,7 +125,7 @@ public class ProfileManager {
             LOG.info("Comando save() executado após remoção de: {}", name);
         } else {
             LOG.warn("Nenhum perfil removido para o nome '{}'. Perfis atuais na lista: {}", 
-                name, profiles.stream().map(LaunchProfile::getName).collect(java.util.stream.Collectors.joining(", ")));
+                name, profiles.stream().map(p -> p.getName()).collect(java.util.stream.Collectors.joining(", ")));
         }
     }
 
@@ -124,10 +137,13 @@ public class ProfileManager {
             
             boolean removed = profiles.removeIf(p -> {
                 if (p.getGameDir() == null || p.getGameDir().isBlank()) return false;
+                // gameDir relativo é resolvido contra a baseDir, igual ao
+                // que o launcher usa na hora de rodar o jogo.
+                File dir = com.minelauncher.utils.ProfilePaths.gameDir(baseDir, p);
                 try {
-                    return new File(p.getGameDir()).getCanonicalPath().equals(targetPath);
+                    return dir.getCanonicalPath().equals(targetPath);
                 } catch (IOException e) {
-                    return new File(p.getGameDir()).getAbsolutePath().equals(targetFile.getAbsolutePath());
+                    return dir.getAbsolutePath().equals(targetFile.getAbsolutePath());
                 }
             });
             

@@ -49,10 +49,14 @@ public class LibraryVerifier {
 
         for (VersionDetail.Library lib : detail.getLibraries()) {
             if (!lib.isAllowed()) continue;
-            if (lib.getDownloads() == null || lib.getDownloads().getArtifact() == null) continue;
 
-            VersionDetail.DownloadFile artifact = lib.getDownloads().getArtifact();
-            File libFile = new File(baseDir, "libraries/" + VersionManager.resolveLibraryPath(artifact));
+            // Aceita formato Mojang (downloads.artifact) E formato maven
+            // (Fabric/Quilt/Forge legado). Antes só o primeiro entrava no
+            // classpath, o que deixava o fabric-loader de fora.
+            String path = lib.resolvePath();
+            if (path == null) continue;
+
+            File libFile = new File(baseDir, "libraries/" + path);
             if (libFile.exists()) {
                 classpath.append(libFile.getAbsolutePath()).append(File.pathSeparator);
             }
@@ -88,14 +92,17 @@ public class LibraryVerifier {
 
         for (VersionDetail.Library lib : detail.getLibraries()) {
             if (!lib.isAllowed()) continue;
-            if (lib.getDownloads() == null || lib.getDownloads().getArtifact() == null) continue;
 
-            VersionDetail.DownloadFile artifact = lib.getDownloads().getArtifact();
-            File libFile = new File(baseDir, "libraries/" + VersionManager.resolveLibraryPath(artifact));
+            String path = lib.resolvePath();
+            if (path == null) continue;
+
+            String expectedSha1 = lib.resolveSha1();
+            String downloadUrl = lib.resolveUrl();
+            File libFile = new File(baseDir, "libraries/" + path);
 
             boolean needsDownload = !libFile.exists();
 
-            if (!needsDownload && artifact.getSha1() != null && !artifact.getSha1().isEmpty()) {
+            if (!needsDownload && expectedSha1 != null) {
                 // CRIT-5: sidecar marker. Se existe e é mais novo que a library,
                 // confia no SHA1 sem recalcular.
                 File marker = new File(libFile.getParentFile(), libFile.getName() + ".sha1.ok");
@@ -105,13 +112,13 @@ public class LibraryVerifier {
                 }
                 try {
                     String actualSha1 = downloader.calculateSHA1(libFile);
-                    if (!artifact.getSha1().equals(actualSha1)) {
+                    if (!expectedSha1.equals(actualSha1)) {
                         LOG.warn("SHA1 mismatch para {}: esperado {}, obtido {}. Re-download...",
-                                libFile.getName(), artifact.getSha1(), actualSha1);
+                                libFile.getName(), expectedSha1, actualSha1);
                         needsDownload = true;
                     } else {
                         // Cria o sidecar para futuros launches pularem
-                        Files.writeString(marker.toPath(), artifact.getSha1());
+                        Files.writeString(marker.toPath(), expectedSha1);
                         marker.setLastModified(libFile.lastModified());
                     }
                 } catch (Exception e) {
@@ -122,14 +129,21 @@ public class LibraryVerifier {
 
             if (needsDownload) {
                 missing++;
+                if (downloadUrl == null) {
+                    // Artefato que o instalador do loader deveria ter gravado
+                    // localmente (url vazia no JSON). Sem ele o jogo não sobe.
+                    LOG.warn("Library ausente e sem URL de download: {} — reinstale o mod loader",
+                            path);
+                    continue;
+                }
                 try {
                     libFile.getParentFile().mkdirs();
-                    downloader.download(artifact.getUrl(), libFile, artifact.getSha1(), null);
+                    downloader.download(downloadUrl, libFile, expectedSha1, null);
                     // CRIT-5: o downloader valida SHA1 quando expectedSha1 != null,
                     // então só escrevemos o sidecar se o download terminou OK.
-                    if (artifact.getSha1() != null && !artifact.getSha1().isEmpty() && libFile.exists()) {
+                    if (expectedSha1 != null && libFile.exists()) {
                         File marker = new File(libFile.getParentFile(), libFile.getName() + ".sha1.ok");
-                        Files.writeString(marker.toPath(), artifact.getSha1());
+                        Files.writeString(marker.toPath(), expectedSha1);
                         marker.setLastModified(libFile.lastModified());
                     }
                     downloaded++;

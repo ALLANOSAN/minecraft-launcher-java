@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.attribute.PosixFilePermission;
+import java.util.HashSet;
 import java.util.Set;
 
 public class ShortcutManager {
@@ -59,7 +60,9 @@ public class ShortcutManager {
 
         // Tornar executável
         try {
-            Set<PosixFilePermission> perms = SecretCodec.ownerExecOnly();
+            Set<PosixFilePermission> perms = new HashSet<>(Set.of(
+                    PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE
+            )); // ponytail: inlined ownerExecOnly()
             perms.add(PosixFilePermission.GROUP_READ);
             perms.add(PosixFilePermission.OTHERS_READ);
             Files.setPosixFilePermissions(desktopFile.toPath(), perms);

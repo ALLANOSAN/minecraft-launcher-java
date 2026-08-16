@@ -76,7 +76,7 @@ public class BackupService {
         // Rotate: keep only last N
         File[] backups = backupBaseDir.listFiles((dir, name) -> name.startsWith(worldName + "_"));
         if (backups != null && backups.length > MAX_BACKUPS) {
-            Arrays.sort(backups, Comparator.comparingLong(File::lastModified));
+            Arrays.sort(backups, Comparator.comparingLong(f -> f.lastModified()));
             for (int i = 0; i < backups.length - MAX_BACKUPS; i++) {
                 FileUtils.deleteDirectory(backups[i]);
             }
@@ -108,7 +108,7 @@ public class BackupService {
 
         File[] backups = backupBaseDir.listFiles((dir, name) -> name.startsWith(worldDir.getName() + "_"));
         if (backups != null && backups.length > MAX_BACKUPS) {
-            Arrays.sort(backups, Comparator.comparingLong(File::lastModified));
+            Arrays.sort(backups, Comparator.comparingLong(f -> f.lastModified()));
             for (int i = 0; i < backups.length - MAX_BACKUPS; i++) {
                 FileUtils.deleteDirectory(backups[i]);
             }

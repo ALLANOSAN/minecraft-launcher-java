@@ -571,10 +571,18 @@ public class ModManager {
                     }
 
                     if (fileUrl == null) {
-                        // Fallback: construir URL direta (funciona para a maioria dos mods)
+                        // Fallback: URL direta da CDN. O formato exige fileID
+                        // com pelo menos 5 dígitos (todos os reais têm), mas
+                        // um id curto não pode derrubar o modpack inteiro.
+                        String idText = String.valueOf(fileID);
+                        if (idText.length() < 5 || modFileName == null) {
+                            LOG.warn("Sem URL de download para projectID={} fileID={}", projectID, fileID);
+                            failed.incrementAndGet();
+                            return;
+                        }
                         fileUrl = "https://edge.forgecdn.net/files/" +
-                                String.valueOf(fileID).substring(0, 4) + "/" +
-                                String.valueOf(fileID).substring(4) + "/" + modFileName;
+                                idText.substring(0, 4) + "/" +
+                                idText.substring(4) + "/" + modFileName;
                         LOG.info("downloadUrl nulo para projectID={}, usando fallback CDN: {}", projectID, fileUrl);
                     }
 
@@ -608,9 +616,13 @@ public class ModManager {
             });
         }
 
-        // Esperar todos os downloads terminarem
+        // Esperar todos os downloads terminarem (com teto: uma task travada
+        // não pode segurar a instalação do modpack para sempre)
         try {
-            latch.await();
+            if (!latch.await(30, java.util.concurrent.TimeUnit.MINUTES)) {
+                LOG.warn("Download de mods excedeu o tempo limite; seguindo com o que foi baixado");
+                pool.shutdownNow();
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             LOG.warn("Download de mods interrompido");
@@ -952,7 +964,7 @@ public class ModManager {
         File modpacksDir = new File(profileDir, "modpacks");
         if (!modpacksDir.exists()) return modpacks;
 
-        File[] dirs = modpacksDir.listFiles(File::isDirectory);
+        File[] dirs = modpacksDir.listFiles(f -> f.isDirectory());
         if (dirs == null) return modpacks;
         for (File dir : dirs) {
             File manifest = new File(dir, "manifest.json");
@@ -1000,7 +1012,7 @@ public class ModManager {
         File modpacksDir = new File(profileDir, "modpacks");
         if (!modpacksDir.exists()) return;
 
-        File[] dirs = modpacksDir.listFiles(File::isDirectory);
+        File[] dirs = modpacksDir.listFiles(f -> f.isDirectory());
         if (dirs == null) return;
         for (File dir : dirs) {
             File manifest = new File(dir, "manifest.json");

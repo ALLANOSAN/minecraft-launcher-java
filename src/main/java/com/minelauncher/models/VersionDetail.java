@@ -17,6 +17,8 @@ public class VersionDetail {
     @SerializedName("assetIndex") private AssetIndex assetIndex;
     @SerializedName("assets") private String assets;
     @SerializedName("javaVersion") private JavaVersion javaVersion;
+    /** Formato legado (MC e Forge &lt;= 1.12.2): argumentos do jogo em uma única string. */
+    @SerializedName("minecraftArguments") private String minecraftArguments;
 
     public String getId() { return id; }
     public String getType() { return type; }
@@ -35,6 +37,33 @@ public class VersionDetail {
     public void setAssets(String a) { this.assets = a; }
     public JavaVersion getJavaVersion() { return javaVersion; }
     public void setJavaVersion(JavaVersion jv) { this.javaVersion = jv; }
+    public String getMinecraftArguments() { return minecraftArguments; }
+    public void setMinecraftArguments(String args) { this.minecraftArguments = args; }
+
+    /**
+     * Argumentos do jogo, aceitando os dois formatos existentes:
+     * {@code arguments.game} (1.13+) e {@code minecraftArguments} (&lt;= 1.12.2).
+     *
+     * <p>Sem o formato legado, versões antigas e Forge &lt;= 1.12.2 perdem o
+     * {@code --tweakClass}, que é justamente o que carrega os mods.
+     */
+    public List<String> resolveGameArgs(com.google.gson.Gson gson) {
+        if (arguments != null && arguments.getGame() != null) {
+            return arguments.resolveGameArgs(gson);
+        }
+        if (minecraftArguments != null && !minecraftArguments.isBlank()) {
+            return List.of(minecraftArguments.trim().split("\\s+"));
+        }
+        return java.util.Collections.emptyList();
+    }
+
+    /** JVM args (só existem no formato novo; o legado usava defaults do launcher). */
+    public List<String> resolveJvmArgs(com.google.gson.Gson gson) {
+        if (arguments != null && arguments.getJvm() != null) {
+            return arguments.resolveJvmArgs(gson);
+        }
+        return java.util.Collections.emptyList();
+    }
 
     /**
      * Representa um argumento condicional do JSON da versão.
@@ -168,15 +197,117 @@ public class VersionDetail {
     }
 
     public static class Library {
+        /** Repositório maven padrão quando a library não declara {@code url}. */
+        public static final String DEFAULT_MAVEN_REPO = "https://libraries.minecraft.net/";
+
         @SerializedName("name") private String name;
         @SerializedName("downloads") private LibraryDownloads downloads;
         @SerializedName("rules") private List<Rule> rules;
         @SerializedName("natives") private java.util.Map<String, String> natives;
+        /** Repositório maven do formato Fabric/Quilt/Forge legado. */
+        @SerializedName("url") private String url;
 
         public String getName() { return name; }
         public LibraryDownloads getDownloads() { return downloads; }
         public List<Rule> getRules() { return rules; }
         public java.util.Map<String, String> getNatives() { return natives; }
+        public String getUrl() { return url; }
+
+        /**
+         * Caminho relativo dentro de {@code libraries/} para o artefato
+         * principal, ou {@code null} se não der para determinar.
+         *
+         * <p>Aceita o formato Mojang ({@code downloads.artifact.path}) e o
+         * formato maven do Fabric/Quilt/Forge legado (coordenada em
+         * {@code name}). Fabric só publica o segundo formato — sem isso o
+         * classpath sai sem o loader e o jogo morre em ClassNotFoundException.
+         */
+        public String resolvePath() {
+            if (downloads != null && downloads.getArtifact() != null) {
+                DownloadFile artifact = downloads.getArtifact();
+                if (notBlank(artifact.getPath())) return artifact.getPath();
+                String fromUrl = pathFromUrl(artifact.getUrl());
+                if (fromUrl != null) return fromUrl;
+            }
+            return mavenPath(name);
+        }
+
+        /** URL de download do artefato principal, ou {@code null} se não houver. */
+        public String resolveUrl() {
+            if (downloads != null && downloads.getArtifact() != null) {
+                // Bloco downloads é autoritativo: url vazia significa
+                // "instalado localmente" (jar do próprio Forge), não
+                // "procure no maven da Mojang" — lá ele não existe.
+                String declared = downloads.getArtifact().getUrl();
+                return notBlank(declared) ? declared : null;
+            }
+            String path = mavenPath(name);
+            if (path == null) return null;
+            String repo = notBlank(url) ? url : DEFAULT_MAVEN_REPO;
+            return repo.endsWith("/") ? repo + path : repo + "/" + path;
+        }
+
+        /** SHA1 esperado, ou {@code null} quando o formato não informa. */
+        public String resolveSha1() {
+            if (downloads != null && downloads.getArtifact() != null
+                    && notBlank(downloads.getArtifact().getSha1())) {
+                return downloads.getArtifact().getSha1();
+            }
+            return null;
+        }
+
+        /** Caminho do jar de natives para o OS informado, ou {@code null}. */
+        public String resolveNativePath(String osKey) {
+            DownloadFile nativeFile = resolveNativeFile(osKey);
+            if (nativeFile == null) return null;
+            if (notBlank(nativeFile.getPath())) return nativeFile.getPath();
+            return pathFromUrl(nativeFile.getUrl());
+        }
+
+        /** Descritor do jar de natives para o OS informado, ou {@code null}. */
+        public DownloadFile resolveNativeFile(String osKey) {
+            if (natives == null || downloads == null || downloads.getClassifiers() == null) return null;
+            String classifier = natives.get(osKey);
+            if (classifier == null) return null;
+            return downloads.getClassifiers().get(classifier);
+        }
+
+        private static boolean notBlank(String s) { return s != null && !s.isBlank(); }
+
+        private static String pathFromUrl(String url) {
+            if (!notBlank(url)) return null;
+            try {
+                String path = new java.net.URI(url).getPath();
+                if (path == null || path.isEmpty()) return null;
+                return path.startsWith("/") ? path.substring(1) : path;
+            } catch (Exception e) {
+                return null;
+            }
+        }
+
+        /**
+         * Traduz coordenada maven em caminho de repositório.
+         * {@code group:artifact:version[:classifier][@ext]} vira
+         * {@code group/com/barras/artifact/version/artifact-version[-classifier].ext}.
+         */
+        static String mavenPath(String coordinate) {
+            if (!notBlank(coordinate)) return null;
+            String coord = coordinate;
+            String extension = "jar";
+            int at = coord.indexOf('@');
+            if (at >= 0) {
+                extension = coord.substring(at + 1);
+                coord = coord.substring(0, at);
+            }
+            String[] parts = coord.split(":");
+            if (parts.length < 3) return null;
+            String group = parts[0].replace('.', '/');
+            String artifact = parts[1];
+            String version = parts[2];
+            String classifier = parts.length > 3 ? "-" + parts[3] : "";
+            return group + "/" + artifact + "/" + version + "/"
+                    + artifact + "-" + version + classifier + "." + extension;
+        }
 
         public boolean isAllowed() {
             if (rules == null || rules.isEmpty()) return true;

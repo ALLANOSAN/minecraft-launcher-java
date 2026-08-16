@@ -324,8 +324,10 @@ class GameLauncherTest {
     }
 
     @Test
-    void resolveVersionId_fallbackReturnsVanillaWhenNoCandidates() throws IOException {
-        // Nenhum diretório em versions/ que case com forge+1.20.1
+    void resolveVersionId_withoutCandidatesKeepsModdedIdInsteadOfSilentlyFallingBackToVanilla() throws IOException {
+        // Cair para vanilla em silêncio faz o jogo abrir sem os mods e o
+        // usuário não descobrir o porquê. O id modded é mantido para que a
+        // camada de cima instale o loader (ou falhe com mensagem clara).
         File unrelated = new File(tempDir, "versions/1.21-fabric-loader-0.16.5");
         unrelated.mkdirs();
         new File(unrelated, "1.21-fabric-loader-0.16.5.json").createNewFile();
@@ -334,9 +336,90 @@ class GameLauncherTest {
         p.setModLoader("forge");
         p.setModLoaderVersion("47.3.0");
 
-        // Sem candidatos, fallback loga warning e retorna mcVersion vanilla
-        String result = launcher.resolveVersionId(p);
-        assertEquals("1.20.1", result);
+        assertEquals("1.20.1-forge-47.3.0", launcher.resolveVersionId(p));
+    }
+
+    @Test
+    void resolveVersionId_forgeProfileDoesNotMatchNeoforgeDirectory() throws IOException {
+        // "neoforge-21.1.228".contains("forge") era true no matching antigo,
+        // então um perfil Forge podia lançar NeoForge.
+        File neo = new File(tempDir, "versions/neoforge-21.1.228");
+        neo.mkdirs();
+        new File(neo, "neoforge-21.1.228.json").createNewFile();
+
+        LaunchProfile p = new LaunchProfile("test", "1.21.1");
+        p.setModLoader("forge");
+        p.setModLoaderVersion("52.1.0");
+
+        assertEquals("1.21.1-forge-52.1.0", launcher.resolveVersionId(p),
+                "diretório NeoForge não pode ser aceito como Forge");
+    }
+
+    @Test
+    void resolveVersionId_doesNotMatchDifferentMinecraftVersionByPrefix() throws IOException {
+        // "1.20.1-forge-47.3.0".contains("1.20") era true: um perfil de 1.20
+        // acabava lançando 1.20.1.
+        File other = new File(tempDir, "versions/1.20.1-forge-47.3.0");
+        other.mkdirs();
+        new File(other, "1.20.1-forge-47.3.0.json").createNewFile();
+
+        LaunchProfile p = new LaunchProfile("test", "1.20");
+        p.setModLoader("forge");
+        p.setModLoaderVersion("46.0.0");
+
+        assertEquals("1.20-forge-46.0.0", launcher.resolveVersionId(p));
+    }
+
+    @Test
+    void resolveVersionId_neoforgeOnlyMatchesItsOwnMinecraftLine() throws IOException {
+        // NeoForge versiona como <minor-do-mc>.<patch>.<build>: 21.1.x é
+        // 1.21.1, 21.4.x é 1.21.4. Aceitar qualquer "neoforge-*" fazia o
+        // perfil de 1.21.1 lançar o NeoForge de 1.21.4.
+        File wrongLine = new File(tempDir, "versions/neoforge-21.4.157");
+        wrongLine.mkdirs();
+        new File(wrongLine, "neoforge-21.4.157.json").createNewFile();
+
+        LaunchProfile p = new LaunchProfile("test", "1.21.1");
+        p.setModLoader("neoforge");
+        p.setModLoaderVersion("21.1.228");
+
+        assertEquals("neoforge-21.1.228", launcher.resolveVersionId(p));
+
+        // Já uma build diferente da MESMA linha é aceita.
+        File sameLine = new File(tempDir, "versions/neoforge-21.1.100");
+        sameLine.mkdirs();
+        new File(sameLine, "neoforge-21.1.100.json").createNewFile();
+
+        assertEquals("neoforge-21.1.100", launcher.resolveVersionId(p));
+    }
+
+    @Test
+    void resolveVersionId_fabricAcceptsInstalledLoaderOfDifferentVersion() throws IOException {
+        // O instalador do Fabric grava a versão mais recente do loader, que
+        // raramente é a salva no perfil. Aceitar o loader instalado para o
+        // mesmo Minecraft evita reinstalar a cada launch.
+        File installed = new File(tempDir, "versions/fabric-loader-0.19.2-1.21.1");
+        installed.mkdirs();
+        new File(installed, "fabric-loader-0.19.2-1.21.1.json").createNewFile();
+
+        LaunchProfile p = new LaunchProfile("test", "1.21.1");
+        p.setModLoader("fabric");
+        p.setModLoaderVersion("0.16.5");
+
+        assertEquals("fabric-loader-0.19.2-1.21.1", launcher.resolveVersionId(p));
+    }
+
+    @Test
+    void resolveVersionId_fabricIgnoresLoaderOfAnotherMinecraftVersion() throws IOException {
+        File other = new File(tempDir, "versions/fabric-loader-0.19.2-1.21.8");
+        other.mkdirs();
+        new File(other, "fabric-loader-0.19.2-1.21.8.json").createNewFile();
+
+        LaunchProfile p = new LaunchProfile("test", "1.21.1");
+        p.setModLoader("fabric");
+        p.setModLoaderVersion("0.16.5");
+
+        assertEquals("fabric-loader-0.16.5-1.21.1", launcher.resolveVersionId(p));
     }
 
     @Test

@@ -55,7 +55,7 @@ public class WindowService {
 
             if (alert.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK)
                 return;
-            gameLauncher.kill();
+            gameLauncher.killAll();
         }
         stopLiveUpdates.run();
         Platform.exit();

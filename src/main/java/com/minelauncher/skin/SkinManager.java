@@ -3,8 +3,11 @@ package com.minelauncher.skin;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.minelauncher.models.GameProfile;
 import com.minelauncher.utils.JsonUtils;
 import javafx.scene.image.Image;
+import okhttp3.Request;
+import okhttp3.Response;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -60,6 +63,60 @@ public class SkinManager {
                 .followRedirects(java.net.http.HttpClient.Redirect.NORMAL)
                 .build();
         initCache();
+    }
+
+    /**
+     * Troca a skin da conta na Mojang — a que o jogo usa, não só a prévia
+     * daqui. Vale para conta Microsoft com sessão válida.
+     *
+     * <p>A imagem é recodificada em PNG a partir do que está na tela, então
+     * o que sobe é exatamente o que o usuário está vendo.
+     *
+     * @return futuro que completa quando a Mojang aceitar a troca, ou falha
+     *         com a mensagem pronta para mostrar na interface
+     */
+    public CompletableFuture<Void> applyToAccount(GameProfile account, Image skin) {
+        return CompletableFuture.runAsync(() -> {
+            SkinUpload.requireUploadable(account);
+            if (skin == null) {
+                throw new IllegalStateException("Nenhuma skin carregada para enviar.");
+            }
+            SkinUpload.requireValidSize((int) skin.getWidth(), (int) skin.getHeight());
+
+            byte[] png = toPngBytes(skin);
+            boolean slim = isSlim(skin);
+            LOG.info("Enviando skin para a conta {} (variante {})",
+                    account.getName(), slim ? "slim" : "classic");
+
+            Request request = SkinUpload.buildRequest(account.getAccessToken(), png, slim);
+            try (Response response = com.minelauncher.launcher.HttpClient.getInstance()
+                    .newCall(request).execute()) {
+                if (!response.isSuccessful()) {
+                    throw new IllegalStateException(SkinUpload.describeFailure(response.code()));
+                }
+                LOG.info("Skin trocada na conta {}", account.getName());
+            } catch (IOException e) {
+                throw new IllegalStateException("Falha de rede ao trocar a skin: " + e.getMessage(), e);
+            }
+        });
+    }
+
+    /** Braço fino? Skin antiga (64x32) é sempre clássica. */
+    private static boolean isSlim(Image skin) {
+        if (SkinLayout.isLegacy((int) skin.getWidth(), (int) skin.getHeight())) return false;
+        var reader = skin.getPixelReader();
+        if (reader == null) return false;
+        return SkinLayout.isSlim((x, y) -> reader.getColor(x, y).getOpacity() > 0.05);
+    }
+
+    private static byte[] toPngBytes(Image skin) {
+        try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            javax.imageio.ImageIO.write(
+                    javafx.embed.swing.SwingFXUtils.fromFXImage(skin, null), "png", out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new IllegalStateException("Não foi possível preparar o PNG da skin", e);
+        }
     }
 
     private void initCache() {
@@ -410,18 +467,12 @@ public class SkinManager {
             return null;
         });
     }
+
+    // ponytail: replaced pixel loop with SwingFXUtils.fromFXImage()
     public boolean exportSkin(SkinData skin, Path targetPath) {
         if (skin == null || skin.getImage() == null) return false;
         try {
-            Image fxImg = skin.getImage();
-            int w = (int) fxImg.getWidth();
-            int h = (int) fxImg.getHeight();
-            java.awt.image.BufferedImage bi = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-            for (int y = 0; y < h; y++) {
-                for (int x = 0; x < w; x++) {
-                    bi.setRGB(x, y, fxImg.getPixelReader().getArgb(x, y));
-                }
-            }
+            java.awt.image.BufferedImage bi = javafx.embed.swing.SwingFXUtils.fromFXImage(skin.getImage(), null);
             javax.imageio.ImageIO.write(bi, "png", targetPath.toFile());
             LOG.info("Skin exportada para {}", targetPath);
             return true;
@@ -502,39 +553,58 @@ public class SkinManager {
      * Cria uma imagem placeholder 64×64 (Steve simplificado) quando não há
      * skin padrão no classpath.
      */
+    /**
+     * Skin padrão desenhada na hora, para quando a conta não tem skin na
+     * Mojang (conta offline recebe 204).
+     *
+     * <p>Pinta região por região usando {@link SkinLayout}: antes as
+     * coordenadas eram escritas à mão e caíam fora das áreas de braço e
+     * perna, o que deixava o boneco com membros sem textura.
+     */
     private static Image createPlaceholderSkin() {
         var img = new javafx.scene.image.WritableImage(64, 64);
         var pw = img.getPixelWriter();
-        // Cor da pele (base) e roupa (azul claro)
-        int skin = 0xFFC8A060;   // marrom claro
-        int pants = 0xFF204060;  // azul escuro
-        int shirt = 0xFF4090C0;  // azul claro
-        int eye  = 0xFF202020;
 
-        // Cabeça: pixels 8-16 em x, 8-16 em y
+        int skin = 0xFFC8A060;   // pele
+        int hair = 0xFF4A3520;   // cabelo
+        int shirt = 0xFF3D8FB0;  // camisa
+        int pants = 0xFF25406A;  // calça
+        int shoe = 0xFF3A3A3A;   // sapato
+        int eye = 0xFF202020;
+
+        // Transparente por padrão: a segunda camada não é usada aqui.
         for (int y = 0; y < 64; y++) {
-            for (int x = 0; x < 64; x++) {
-                int c = skin;
-                // Corpo (20-28 x, 20-32 y) — camisa
-                if (x >= 20 && x < 28 && y >= 20 && y < 32) c = shirt;
-                // Calças (20-28 x, 32-48 y) 
-                if (x >= 20 && x < 28 && y >= 32 && y < 48) c = pants;
-                // Braço esquerdo (36-40 x, 20-32 y) — pele
-                if (x >= 36 && x < 40 && y >= 20 && y < 32) c = skin;
-                // Braço direito (44-48 x, 20-32 y) — pele
-                if (x >= 44 && x < 48 && y >= 20 && y < 32) c = skin;
-                // Perna esquerda (20-24 x, 48-64 y) 
-                if (x >= 20 && x < 24 && y >= 48 && y < 64) c = pants;
-                // Perna direita (28-32 x, 48-64 y) 
-                if (x >= 28 && x < 32 && y >= 48 && y < 64) c = pants;
-                pw.setArgb(x, y, c);
-            }
+            for (int x = 0; x < 64; x++) pw.setArgb(x, y, 0x00000000);
         }
-        // Olhos na textura
-        pw.setArgb(12, 12, eye);
-        pw.setArgb(13, 12, eye);
-        pw.setArgb(16, 12, eye);
-        pw.setArgb(17, 12, eye);
+
+        paintPart(pw, SkinLayout.Part.HEAD, skin, hair);
+        paintPart(pw, SkinLayout.Part.BODY, shirt, shirt);
+        paintPart(pw, SkinLayout.Part.RIGHT_ARM, skin, shirt);
+        paintPart(pw, SkinLayout.Part.LEFT_ARM, skin, shirt);
+        paintPart(pw, SkinLayout.Part.RIGHT_LEG, pants, shoe);
+        paintPart(pw, SkinLayout.Part.LEFT_LEG, pants, shoe);
+
+        // Rosto: olhos na face frontal da cabeça.
+        SkinLayout.Rect face = SkinLayout.uv(
+                SkinLayout.Part.HEAD, SkinLayout.Face.FRONT, false, false, false);
+        pw.setArgb(face.x() + 2, face.y() + 4, eye);
+        pw.setArgb(face.x() + 3, face.y() + 4, eye);
+        pw.setArgb(face.x() + 5, face.y() + 4, eye);
+        pw.setArgb(face.x() + 6, face.y() + 4, eye);
+
         return img;
     }
+
+    /** Preenche as seis faces de uma peça; o topo ganha a cor de destaque. */
+    private static void paintPart(javafx.scene.image.PixelWriter pw,
+                                  SkinLayout.Part part, int base, int accent) {
+        for (SkinLayout.Face face : SkinLayout.Face.values()) {
+            SkinLayout.Rect r = SkinLayout.uv(part, face, false, false, false);
+            int color = face == SkinLayout.Face.UP ? accent : base;
+            for (int y = r.y(); y < r.y() + r.h(); y++) {
+                for (int x = r.x(); x < r.x() + r.w(); x++) pw.setArgb(x, y, color);
+            }
+        }
+    }
+
 }

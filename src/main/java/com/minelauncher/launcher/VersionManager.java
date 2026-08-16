@@ -121,7 +121,8 @@ public class VersionManager {
                 if (detail.getLibraries() != null) {
                     for (VersionDetail.Library childLib : detail.getLibraries()) {
                         // Remover versão antiga do pai se existe
-                        merged.removeIf(parentLib -> parentLib.getName().equals(childLib.getName()));
+                        merged.removeIf(parentLib -> parentLib.getName() != null
+                                && parentLib.getName().equals(childLib.getName()));
                         merged.add(childLib);
                     }
                 }
@@ -133,6 +134,11 @@ public class VersionManager {
                 if (detail.getAssets() == null) detail.setAssets(parent.getAssets());
                 if (detail.getDownloads() == null) detail.setDownloads(parent.getDownloads());
                 if (detail.getJavaVersion() == null) detail.setJavaVersion(parent.getJavaVersion());
+                // Formato legado: Forge <= 1.12.2 sobrescreve com sua própria
+                // string (que traz o --tweakClass); se não trouxer, herda a do pai.
+                if (detail.getMinecraftArguments() == null) {
+                    detail.setMinecraftArguments(parent.getMinecraftArguments());
+                }
 
                 // Merge arguments: JVM args do pai (Xmx, library.path, etc.) + args do filho (NeoForge)
                 // Regra: filho define seus args primeiro; pai complementa com args que o filho não tem
@@ -225,15 +231,54 @@ public class VersionManager {
         File assetIndexFile = new File(baseDir, "assets/indexes/" + assetIndex.getId() + ".json");
         downloader.download(assetIndex.getUrl(), assetIndexFile, assetIndex.getSha1(), null);
 
-        // 3. Baixar assets
+        // 3. Baixar assets (e materializar os legados, se for o caso)
         progress.accept("Baixando assets...", 0.25);
         downloadAssets(assetIndexFile, progress);
+        materializeVirtualAssets(assetIndexFile);
 
         // 4. Baixar bibliotecas
         progress.accept("Baixando bibliotecas...", 0.6);
         downloadLibraries(detail, progress);
 
         LOG.info("Download da versão {} concluído", versionId);
+    }
+
+    /**
+     * Materializa os assets no formato antigo em {@code assets/virtual/legacy}.
+     *
+     * <p>Versões até 1.7.2 não sabem ler {@code assets/objects/<hash>}: elas
+     * esperam os arquivos com o nome real. Sem isso o jogo abre sem som e sem
+     * traduções, e o log não diz nada. Índices modernos são ignorados.
+     */
+    public void materializeVirtualAssets(File indexFile) {
+        if (indexFile == null || !indexFile.isFile()) return;
+        try {
+            JsonObject root = JsonParser.parseString(Files.readString(indexFile.toPath())).getAsJsonObject();
+            boolean virtual = (root.has("virtual") && root.get("virtual").getAsBoolean())
+                    || (root.has("map_to_resources") && root.get("map_to_resources").getAsBoolean());
+            if (!virtual) return;
+
+            JsonObject objects = root.getAsJsonObject("objects");
+            if (objects == null) return;
+
+            File virtualDir = new File(baseDir, "assets/virtual/legacy");
+            int copied = 0;
+            for (Map.Entry<String, com.google.gson.JsonElement> entry : objects.entrySet()) {
+                String hash = entry.getValue().getAsJsonObject().get("hash").getAsString();
+                File source = new File(baseDir, "assets/objects/" + hash.substring(0, 2) + "/" + hash);
+                if (!source.isFile()) continue; // asset que falhou no download
+
+                File dest = new File(virtualDir, entry.getKey());
+                if (dest.isFile() && dest.length() == source.length()) continue;
+                dest.getParentFile().mkdirs();
+                Files.copy(source.toPath(), dest.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                copied++;
+            }
+            if (copied > 0) LOG.info("{} assets legados materializados em {}", copied, virtualDir);
+        } catch (Exception e) {
+            LOG.warn("Não foi possível preparar os assets legados: {}", e.getMessage());
+        }
     }
 
     private void downloadAssets(File indexFile, BiConsumer<String, Double> progress) throws IOException {
@@ -273,31 +318,28 @@ public class VersionManager {
         downloadParallel(assetTasks, threadCount, "Assets", assetsProgress);
     }
 
+    /** Um download pendente já resolvido: destino relativo + origem + sha1 esperado. */
+    private record PendingLibrary(String path, String url, String sha1) {}
+
     private void downloadLibraries(VersionDetail detail, BiConsumer<String, Double> progress) throws IOException {
         List<VersionDetail.Library> libraries = detail.getLibraries();
-        List<VersionDetail.DownloadFile> toDownload = new ArrayList<>();
+        List<PendingLibrary> toDownload = new ArrayList<>();
 
         for (VersionDetail.Library lib : libraries) {
             if (!lib.isAllowed()) continue;
 
-            VersionDetail.LibraryDownloads downloads = lib.getDownloads();
-            if (downloads == null) continue;
-
-            // Artefato principal
-            if (downloads.getArtifact() != null) {
-                toDownload.add(downloads.getArtifact());
+            // Artefato principal — resolve os dois formatos (Mojang e maven).
+            String path = lib.resolvePath();
+            String url = lib.resolveUrl();
+            if (path != null && url != null) {
+                toDownload.add(new PendingLibrary(path, url, lib.resolveSha1()));
             }
 
             // Natives (lwjgl, etc.)
-            if (lib.getNatives() != null && downloads.getClassifiers() != null) {
-                String osKey = getOSKey();
-                String nativeClassifier = lib.getNatives().get(osKey);
-                if (nativeClassifier != null) {
-                    VersionDetail.DownloadFile nativeFile = downloads.getClassifiers().get(nativeClassifier);
-                    if (nativeFile != null) {
-                        toDownload.add(nativeFile);
-                    }
-                }
+            String nativePath = lib.resolveNativePath(getOSKey());
+            VersionDetail.DownloadFile nativeFile = lib.resolveNativeFile(getOSKey());
+            if (nativePath != null && nativeFile != null && nativeFile.getUrl() != null) {
+                toDownload.add(new PendingLibrary(nativePath, nativeFile.getUrl(), nativeFile.getSha1()));
             }
         }
 
@@ -311,11 +353,11 @@ public class VersionManager {
 
         // BUG-7: monta a lista de tarefas e delega ao helper downloadParallel.
         List<Runnable> libTasks = new ArrayList<>(total);
-        for (VersionDetail.DownloadFile artifact : toDownload) {
-            File dest = new File(baseDir, "libraries/" + resolveLibraryPath(artifact));
+        for (PendingLibrary artifact : toDownload) {
+            File dest = new File(baseDir, "libraries/" + artifact.path());
             libTasks.add(() -> {
                 try {
-                    downloader.download(artifact.getUrl(), dest, artifact.getSha1(), null);
+                    downloader.download(artifact.url(), dest, artifact.sha1(), null);
                 } catch (Exception e) {
                     LOG.warn("Falha ao baixar library {}: {}", dest.getName(), e.getMessage());
                     throw new RuntimeException(e);
@@ -426,98 +468,170 @@ public class VersionManager {
         String fullVersion = mcVersion + "-" + forgeVersion;
         LOG.info("Instalando Forge {}", fullVersion);
 
+        // O instalador do Forge aborta sem launcher_profiles.json.
+        ensureLauncherProfiles();
+
         // Baixar instalador do Forge
         String installerUrl = FORGE_META_URL + fullVersion + "/forge-" + fullVersion + "-installer.jar";
         File installerJar = new File(baseDir, "forge-installer.jar");
         progress.accept("Baixando Forge installer...", 0.1);
         downloader.download(installerUrl, installerJar, null, null);
 
-        // Executar instalador
         progress.accept("Executando instalador Forge...", 0.5);
+        runInstaller("Forge", installerJar, "--installClient");
+
+        installerJar.delete();
+        // O instalador pode terminar com código 0 e ainda assim não gravar a
+        // versão (ex: MC base ausente). Sem essa checagem o launcher seguia
+        // e o jogo abria em vanilla, sem mods, sem nenhum erro visível.
+        requireVersionInstalled("Forge", mcVersion + "-forge-" + forgeVersion);
+        invalidateDetailCache(mcVersion + "-forge-" + forgeVersion);
+        progress.accept("Forge instalado!", 1.0);
+    }
+
+    /**
+     * Roda um instalador de mod loader e falha alto se ele falhar.
+     *
+     * <p>Antes o resultado do instalador do Forge era ignorado
+     * ({@code inheritIO} num app sem console + nenhum check de exit code):
+     * qualquer falha virava "instalado com sucesso" e o jogo subia vanilla.
+     */
+    private void runInstaller(String loaderName, File installerJar, String installFlag) throws IOException {
         ProcessBuilder pb = new ProcessBuilder(
-                getCurrentJavaExecutable(), "-jar", installerJar.getAbsolutePath(), "--installClient"
-        );
+                getCurrentJavaExecutable(), "-jar", installerJar.getAbsolutePath(), installFlag);
         pb.directory(baseDir);
-        pb.inheritIO();
+        pb.redirectErrorStream(true);
+
         Process p = pb.start();
-        // FIX H-12: timeout de 5min evita travar launcher se o instalador
-        // entrar em loop infinito. Antes p.waitFor() bloqueava indefinidamente.
+        StringBuilder tail = new StringBuilder();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                LOG.info("{}: {}", loaderName, line);
+                tail.append(line).append('\n');
+                if (tail.length() > 2000) tail.delete(0, tail.length() - 2000);
+            }
+        }
+
         try {
-            if (!p.waitFor(5, java.util.concurrent.TimeUnit.MINUTES)) {
+            // FIX H-12: timeout evita travar o launcher se o instalador
+            // entrar em loop infinito.
+            if (!p.waitFor(5, TimeUnit.MINUTES)) {
                 p.destroyForcibly();
-                throw new IOException("Instalador Forge excedeu 5 minutos — abortado.");
+                throw new IOException("Instalador " + loaderName + " excedeu 5 minutos — abortado.");
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             p.destroyForcibly();
-            throw new IOException("Instalação do Forge interrompida");
+            throw new IOException("Instalação do " + loaderName + " interrompida");
         }
 
-        installerJar.delete();
-        progress.accept("Forge instalado!", 1.0);
+        int exitCode = p.exitValue();
+        if (exitCode != 0) {
+            throw new IOException("Instalador " + loaderName + " falhou (exit " + exitCode + ").\n"
+                    + tail.toString().trim());
+        }
+    }
+
+    /** Confirma que o instalador realmente gravou a versão em disco. */
+    private void requireVersionInstalled(String loaderName, String versionId) throws IOException {
+        File json = new File(baseDir, "versions/" + versionId + "/" + versionId + ".json");
+        if (!json.isFile()) {
+            throw new IOException("Instalador " + loaderName + " terminou sem gravar a versão "
+                    + versionId + ". Verifique se a versão do loader existe para este Minecraft.");
+        }
     }
 
     /**
      * Instala Fabric
      */
     public void installFabric(String mcVersion, BiConsumer<String, Double> progress) throws IOException {
-        LOG.info("Instalando Fabric para {}", mcVersion);
+        installFabric(mcVersion, null, progress);
+    }
 
-        // Obter versão do loader
-        Request request = new Request.Builder()
-                .url(FABRIC_META_URL + "/loader/" + mcVersion)
-                .build();
-
-        String loaderVersion;
-        // FIX H-5: singleton HttpClient
-        try (Response response = HttpClient.getInstance().newCall(request).execute()) {
-            String json = response.body().string();
-            loaderVersion = JsonParser.parseString(json).getAsJsonArray()
-                    .get(0).getAsJsonObject()
-                    .getAsJsonObject("loader")
-                    .get("version").getAsString();
-        }
+    /**
+     * Instala Fabric.
+     *
+     * @param requestedLoader versão do loader salva no perfil, ou {@code null}
+     *                        para usar a mais recente. Ignorar esse parâmetro
+     *                        fazia o id instalado nunca bater com o id do
+     *                        perfil, e o launcher reinstalava a cada launch.
+     */
+    public void installFabric(String mcVersion, String requestedLoader,
+                              BiConsumer<String, Double> progress) throws IOException {
+        String loaderVersion = resolveLoaderVersion(
+                FABRIC_META_URL + "/loader/" + mcVersion, requestedLoader, "Fabric");
+        LOG.info("Instalando Fabric {} para {}", loaderVersion, mcVersion);
 
         progress.accept("Baixando Fabric loader...", 0.3);
 
-        // Baixar profile JSON
+        String versionId = "fabric-loader-" + loaderVersion + "-" + mcVersion;
         String profileUrl = FABRIC_META_URL + "/loader/" + mcVersion + "/" + loaderVersion + "/profile/json";
-        File profileFile = new File(baseDir, "versions/fabric-loader-" + loaderVersion + "-" + mcVersion +
-                "/fabric-loader-" + loaderVersion + "-" + mcVersion + ".json");
+        File profileFile = new File(baseDir, "versions/" + versionId + "/" + versionId + ".json");
         profileFile.getParentFile().mkdirs();
         downloader.download(profileUrl, profileFile, null, null);
 
+        requireVersionInstalled("Fabric", versionId);
+        invalidateDetailCache(versionId);
         progress.accept("Fabric instalado!", 1.0);
+    }
+
+    /**
+     * Usa a versão pedida se ela existir no meta do loader; senão, a mais
+     * recente compatível com o Minecraft.
+     */
+    private String resolveLoaderVersion(String metaUrl, String requested, String loaderName)
+            throws IOException {
+        Request request = new Request.Builder().url(metaUrl).build();
+        try (Response response = HttpClient.getInstance().newCall(request).execute()) {
+            if (!response.isSuccessful() || response.body() == null) {
+                throw new IOException(loaderName + " não tem versões para este Minecraft (HTTP "
+                        + response.code() + ")");
+            }
+            com.google.gson.JsonArray versions =
+                    JsonParser.parseString(response.body().string()).getAsJsonArray();
+            if (versions.isEmpty()) {
+                throw new IOException(loaderName + " não tem versões para este Minecraft");
+            }
+
+            if (requested != null && !requested.isBlank()) {
+                for (com.google.gson.JsonElement el : versions) {
+                    String candidate = el.getAsJsonObject()
+                            .getAsJsonObject("loader").get("version").getAsString();
+                    if (candidate.equals(requested)) return candidate;
+                }
+                LOG.warn("{} {} não disponível para esta versão; usando a mais recente",
+                        loaderName, requested);
+            }
+            return versions.get(0).getAsJsonObject()
+                    .getAsJsonObject("loader").get("version").getAsString();
+        }
     }
 
     /**
      * Instala Quilt
      */
     public void installQuilt(String mcVersion, BiConsumer<String, Double> progress) throws IOException {
-        LOG.info("Instalando Quilt para {}", mcVersion);
+        installQuilt(mcVersion, null, progress);
+    }
 
-        Request request = new Request.Builder()
-                .url(QUILT_META_URL + "/loader/" + mcVersion)
-                .build();
-
-        String loaderVersion;
-        // FIX H-5: singleton HttpClient
-        try (Response response = HttpClient.getInstance().newCall(request).execute()) {
-            String json = response.body().string();
-            loaderVersion = JsonParser.parseString(json).getAsJsonArray()
-                    .get(0).getAsJsonObject()
-                    .getAsJsonObject("loader")
-                    .get("version").getAsString();
-        }
+    /** Instala Quilt (mesma regra de versão do Fabric). */
+    public void installQuilt(String mcVersion, String requestedLoader,
+                             BiConsumer<String, Double> progress) throws IOException {
+        String loaderVersion = resolveLoaderVersion(
+                QUILT_META_URL + "/loader/" + mcVersion, requestedLoader, "Quilt");
+        LOG.info("Instalando Quilt {} para {}", loaderVersion, mcVersion);
 
         progress.accept("Baixando Quilt loader...", 0.3);
 
+        String versionId = "quilt-loader-" + loaderVersion + "-" + mcVersion;
         String profileUrl = QUILT_META_URL + "/loader/" + mcVersion + "/" + loaderVersion + "/profile/json";
-        File profileFile = new File(baseDir, "versions/quilt-loader-" + loaderVersion + "-" + mcVersion +
-                "/quilt-loader-" + loaderVersion + "-" + mcVersion + ".json");
+        File profileFile = new File(baseDir, "versions/" + versionId + "/" + versionId + ".json");
         profileFile.getParentFile().mkdirs();
         downloader.download(profileUrl, profileFile, null, null);
 
+        requireVersionInstalled("Quilt", versionId);
+        invalidateDetailCache(versionId);
         progress.accept("Quilt instalado!", 1.0);
     }
 
@@ -529,41 +643,22 @@ public class VersionManager {
         String fullVersion = "neoforge-" + neoForgeVersion;
         LOG.info("Instalando NeoForge {}", fullVersion);
 
+        // O instalador do NeoForge também exige launcher_profiles.json.
+        ensureLauncherProfiles();
+
         // Baixar instalador
         String installerUrl = NEOFORGE_META_URL + "/" + neoForgeVersion + "/neoforge-" + neoForgeVersion + "-installer.jar";
         File installerJar = new File(baseDir, "neoforge-installer.jar");
         progress.accept("Baixando NeoForge installer...", 0.1);
         downloader.download(installerUrl, installerJar, null, null);
 
-        // Executar instalador (NeoForge usa --install-client com hífens)
+        // NeoForge usa --install-client (com hífens)
         progress.accept("Executando instalador NeoForge...", 0.5);
-        ProcessBuilder pb = new ProcessBuilder(
-                getCurrentJavaExecutable(), "-jar", installerJar.getAbsolutePath(),
-                "--install-client"
-        );
-        pb.directory(baseDir);
-        pb.redirectErrorStream(true);
-        Process p = pb.start();
-        try (java.io.BufferedReader reader = new java.io.BufferedReader(
-                new java.io.InputStreamReader(p.getInputStream()))) {
-            String line;
-            while ((line = reader.readLine()) != null) LOG.info("NeoForge: {}", line);
-        }
-        try {
-            // FIX H-12: timeout 5min para o instalador NeoForge.
-            if (!p.waitFor(5, java.util.concurrent.TimeUnit.MINUTES)) {
-                p.destroyForcibly();
-                throw new IOException("Instalador NeoForge excedeu 5 minutos — abortado.");
-            }
-            int exitCode = p.exitValue();
-            if (exitCode != 0) throw new IOException("NeoForge installer falhou (exit " + exitCode + ")");
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            p.destroyForcibly();
-            throw new IOException("Instalação do NeoForge interrompida");
-        }
+        runInstaller("NeoForge", installerJar, "--install-client");
 
         installerJar.delete();
+        requireVersionInstalled("NeoForge", fullVersion);
+        invalidateDetailCache(fullVersion);
         progress.accept("NeoForge instalado!", 1.0);
     }
 
@@ -605,7 +700,7 @@ public class VersionManager {
         if (!versionsDir.exists()) return Collections.emptyList();
 
         List<String> installed = new ArrayList<>();
-        File[] dirs = versionsDir.listFiles(File::isDirectory);
+        File[] dirs = versionsDir.listFiles(f -> f.isDirectory());
         if (dirs != null) {
             for (File dir : dirs) {
                 File json = new File(dir, dir.getName() + ".json");
@@ -615,6 +710,65 @@ public class VersionManager {
             }
         }
         return installed;
+    }
+
+    /**
+     * A versão está pronta para jogar, e não apenas "com o JSON gravado"?
+     *
+     * <p>{@code getVersionDetail} grava o JSON antes de baixar jar, assets e
+     * libraries. Se o download for interrompido, sobra um diretório que
+     * <i>parece</i> instalado. Usar só isso como critério fazia o launcher
+     * pular o download e o jogo abrir sem o client jar.
+     *
+     * <p>Versões modded não têm jar próprio — rodam com o da versão base
+     * declarada em {@code inheritsFrom}.
+     */
+    public boolean isVersionComplete(String versionId) {
+        return isVersionComplete(versionId, new HashSet<>());
+    }
+
+    private boolean isVersionComplete(String versionId, Set<String> visited) {
+        if (versionId == null || versionId.isBlank()) return false;
+        if (!visited.add(versionId)) return false; // ciclo de inheritsFrom
+
+        File json = new File(baseDir, "versions/" + versionId + "/" + versionId + ".json");
+        if (!json.isFile()) return false;
+
+        File jar = new File(baseDir, "versions/" + versionId + "/" + versionId + ".jar");
+        if (jar.isFile() && jar.length() > 0) return true;
+
+        String parent = readInheritsFrom(json);
+        return parent != null && isVersionComplete(parent, visited);
+    }
+
+    private String readInheritsFrom(File versionJson) {
+        try {
+            JsonObject obj = JsonParser.parseString(Files.readString(versionJson.toPath())).getAsJsonObject();
+            return obj.has("inheritsFrom") ? obj.get("inheritsFrom").getAsString() : null;
+        } catch (Exception e) {
+            LOG.debug("Não foi possível ler inheritsFrom de {}", versionJson.getName());
+            return null;
+        }
+    }
+
+    /**
+     * Garante que existe um {@code launcher_profiles.json} na pasta base.
+     *
+     * <p>Os instaladores do Forge e do NeoForge abortam sem esse arquivo —
+     * é o motivo de "instalar Forge não funciona" numa pasta que nunca
+     * rodou o launcher oficial da Mojang. Um stub vazio basta.
+     */
+    public void ensureLauncherProfiles() {
+        File profiles = new File(baseDir, "launcher_profiles.json");
+        if (profiles.exists()) return;
+        try {
+            baseDir.mkdirs();
+            Files.writeString(profiles.toPath(),
+                    "{\"profiles\":{},\"settings\":{},\"version\":3}");
+            LOG.info("launcher_profiles.json criado para o instalador do mod loader");
+        } catch (IOException e) {
+            LOG.warn("Não foi possível criar launcher_profiles.json: {}", e.getMessage());
+        }
     }
 
     /**

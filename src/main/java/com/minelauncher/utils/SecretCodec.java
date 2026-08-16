@@ -8,7 +8,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.attribute.PosixFilePermission;
-import java.util.HashSet;
 import java.util.Set;
 
 /**
@@ -92,7 +91,7 @@ public final class SecretCodec {
             Files.write(keyPath, newKey);
             // Try to restrict permissions to owner only (POSIX)
             try {
-                Files.setPosixFilePermissions(keyPath, ownerOnly());
+                Files.setPosixFilePermissions(keyPath, Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)); // ponytail: inlined ownerOnly()
             } catch (UnsupportedOperationException | IOException e) {
                 // Ignore if not supported or failed
             }
@@ -171,17 +170,5 @@ public final class SecretCodec {
         }
     }
 
-    // Métodos utilitários de filesystem (evitam duplicação de Files/POSIX em vários lugares)
-    public static Set<PosixFilePermission> ownerOnly() {
-        Set<PosixFilePermission> perms = new HashSet<>();
-        perms.add(PosixFilePermission.OWNER_READ);
-        perms.add(PosixFilePermission.OWNER_WRITE);
-        return perms;
-    }
-
-    public static Set<PosixFilePermission> ownerExecOnly() {
-        Set<PosixFilePermission> perms = ownerOnly();
-        perms.add(PosixFilePermission.OWNER_EXECUTE);
-        return perms;
-    }
+    // ponytail: removed ownerOnly()/ownerExecOnly() — inlined with Set.of() at both call sites
 }

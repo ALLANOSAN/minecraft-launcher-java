@@ -49,9 +49,6 @@ public class GameLauncher {
 
     private static final Logger LOG = LoggerFactory.getLogger(GameLauncher.class);
 
-    /** Default Java major version when the version manifest doesn't specify one. */
-    private static final int DEFAULT_JAVA_VERSION = 21;
-
     /**
      * Pattern matching {@code ${placeholder}} tokens. Compiled once and
      * reused by {@link #replacePlaceholders}.
@@ -105,10 +102,10 @@ public class GameLauncher {
             throw new IOException("Versão não encontrada: " + versionId);
         }
 
-        String javaPath = resolveJavaPath(profile, detail);
+        File gameDir = resolveGameDir(profile);
+        String javaPath = resolveJavaPath(profile, detail, gameDir);
         libraryVerifier.verifyAndDownload(detail, versionId);
         String classpath = libraryVerifier.buildClasspath(detail, versionId);
-        File gameDir = resolveGameDir(profile);
         List<String> args = buildLaunchArgs(detail, profile, account, classpath, javaPath, gameDir);
 
         LOG.info("=== COMANDO COMPLETO ({} args) ===", args.size());
@@ -127,13 +124,28 @@ public class GameLauncher {
         processSpawner.spawn(args, gameDir, logCallback);
     }
 
-    private String resolveJavaPath(LaunchProfile profile, VersionDetail detail) {
+    /**
+     * Escolhe o executável Java para o lançamento.
+     *
+     * <p>O requisito vem de {@link JavaRequirement}, que combina o JSON da
+     * versão, a versão do Minecraft e o bytecode dos mods instalados — um
+     * modpack com mod compilado em Java 21 precisa de JVM 21 mesmo rodando
+     * num Minecraft de Java 17.
+     */
+    private String resolveJavaPath(LaunchProfile profile, VersionDetail detail, File gameDir) {
         if (profile.getJavaPath() != null && !profile.getJavaPath().isEmpty()) {
             LOG.info("Usando Java configurado no perfil: {}", profile.getJavaPath());
             return profile.getJavaPath();
         }
 
-        if (detail.getJavaVersion() != null && detail.getJavaVersion().getComponent() != null) {
+        int targetJava = JavaRequirement.resolve(detail, profile.getGameVersion(),
+                new File(gameDir, "mods"));
+        LOG.info("Java exigido por este perfil: {}", targetJava);
+
+        // Runtime da Mojang só serve se for a versão certa; um modpack que
+        // subiu o requisito por causa dos mods não pode usar o jre-legacy.
+        if (detail.getJavaVersion() != null && detail.getJavaVersion().getComponent() != null
+                && detail.getJavaVersion().getMajorVersion() == targetJava) {
             String component = detail.getJavaVersion().getComponent();
             String home = System.getProperty("user.home");
 
@@ -159,35 +171,40 @@ public class GameLauncher {
             LOG.warn("Você pode instalar abrindo o launcher oficial da Mojang e iniciando o Minecraft uma vez.");
         }
 
-        int targetJava = detail.getJavaVersion() != null ? detail.getJavaVersion().getMajorVersion() : DEFAULT_JAVA_VERSION;
-        LOG.warn("Usando fallback: procurando Java {} no sistema...", targetJava);
+        LOG.info("Procurando Java {} instalado no sistema...", targetJava);
 
         List<JavaDetector.JavaInstall> installs = JavaDetector.detectAll();
         for (JavaDetector.JavaInstall install : installs) {
             if (install.getMajorVersion() == targetJava) {
-                LOG.warn("Java {} encontrado no sistema: {}", targetJava, install.getPath());
+                LOG.info("Java {} encontrado: {}", targetJava, install.getPath());
                 return install.getPath();
             }
         }
 
-        LOG.warn("Nenhum Java {} encontrado. Javas detectados:", targetJava);
-        for (JavaDetector.JavaInstall i : installs) {
-            LOG.warn("  Java {} -> {}", i.getMajorVersion(), i.getPath());
+        // Sem a versão exata: a menor JVM que ainda atende ao mínimo.
+        // Java 8 é exceção — versões antigas quebram em JVM moderna, então
+        // não aceitamos "maior ou igual" nesse caso.
+        if (targetJava > 8) {
+            JavaDetector.JavaInstall best = installs.stream()
+                    .filter(i -> i.getMajorVersion() >= targetJava)
+                    .min(java.util.Comparator.<JavaDetector.JavaInstall>comparingInt(
+                            install -> install.getMajorVersion()))
+                    .orElse(null);
+            if (best != null) {
+                LOG.warn("Java {} exato não encontrado; usando Java {} ({})",
+                        targetJava, best.getMajorVersion(), best.getPath());
+                return best.getPath();
+            }
         }
-        LOG.warn("Usando 'java' do PATH como fallback — pode falhar!");
+
+        LOG.warn("Nenhum Java {} encontrado no sistema — usando 'java' do PATH (pode falhar)", targetJava);
         return "java";
     }
 
     private File resolveGameDir(LaunchProfile profile) {
-        if (profile.getGameDir() != null && !profile.getGameDir().isEmpty()) {
-            File dir = new File(profile.getGameDir());
-            if (!dir.isAbsolute()) {
-                dir = new File(baseDir, profile.getGameDir());
-            }
-            dir.mkdirs();
-            return dir;
-        }
-        return baseDir;
+        File dir = com.minelauncher.utils.ProfilePaths.gameDir(baseDir, profile);
+        dir.mkdirs();
+        return dir;
     }
 
     private List<String> buildLaunchArgs(VersionDetail detail, LaunchProfile profile,
@@ -216,9 +233,8 @@ public class GameLauncher {
         args.add("-XX:+UseG1GC");
         args.add("-XX:MaxGCPauseMillis=50");
 
-        if (detail.getArguments() != null && detail.getArguments().getJvm() != null) {
-            List<String> jvmArgs = detail.getArguments().resolveJvmArgs(gson);
-
+        List<String> jvmArgs = detail.resolveJvmArgs(gson);
+        if (!jvmArgs.isEmpty()) {
             boolean skipNext = false;
             for (String raw : jvmArgs) {
                 if (skipNext) { skipNext = false; continue; }
@@ -252,8 +268,11 @@ public class GameLauncher {
         }
         args.add(mainClass);
 
-        if (detail.getArguments() != null && detail.getArguments().getGame() != null) {
-            for (String arg : detail.getArguments().resolveGameArgs(gson)) {
+        // Aceita arguments.game (1.13+) e minecraftArguments (<= 1.12.2).
+        // O formato legado é o que carrega o --tweakClass do Forge antigo.
+        List<String> gameArgs = detail.resolveGameArgs(gson);
+        if (!gameArgs.isEmpty()) {
+            for (String arg : gameArgs) {
                 args.add(replacePlaceholders(arg, placeholders));
             }
         } else {
@@ -302,6 +321,10 @@ public class GameLauncher {
         map.put("library_directory", new File(baseDir, "libraries").getAbsolutePath());
         map.put("classpath_separator", File.pathSeparator);
         map.put("version", profile.getGameVersion());
+        // Placeholders do formato legado (minecraftArguments, MC <= 1.12.2)
+        map.put("user_properties", "{}");
+        map.put("profile_name", profile.getName());
+        map.put("game_assets", new File(baseDir, "assets/virtual/legacy").getAbsolutePath());
         return map;
     }
 
@@ -342,6 +365,14 @@ public class GameLauncher {
             return assertSafeVersionId(mcVersion, "mcVersion (perfil: " + profile.getName() + ")");
         }
 
+        // Fabric/Quilt vindos de modpack costumam não trazer a versão do
+        // loader; nesse caso o id só pode vir do que está instalado.
+        if (loaderVersion == null || loaderVersion.isBlank()) {
+            String installed = findInstalledLoaderVersion(loader, mcVersion);
+            if (installed != null) return installed;
+            loaderVersion = "";
+        }
+
         String candidate;
         switch (loader) {
             case "forge":
@@ -372,19 +403,21 @@ public class GameLauncher {
             return candidate;
         }
 
-        // Fallback: procura diretório existente que case com loader + mc.
-        // MEDIUM do code-review: o substring match original é frágil
-        // (ex: mcVersion "1.2" casava com "1.20"). Preferimos match
-        // exato por prefixo; se houver mais de um candidato, logamos
-        // e usamos o mais recente (maior mtime).
+        // Fallback: a versão do loader salva no perfil quase nunca é a que o
+        // instalador gravou (Fabric/Quilt instalam sempre a mais recente).
+        // Aceitamos outra versão do MESMO loader para o MESMO Minecraft.
+        //
+        // O match é por padrão, não por substring: "neoforge-21.1.228"
+        // contém "forge", e "1.20.1-forge-x" contém "1.20" — os dois casavam
+        // errado antes e faziam o launcher subir a versão errada.
         File versionsDir = new File(baseDir, "versions");
-        File[] versionDirs = versionsDir.listFiles(File::isDirectory);
+        File[] versionDirs = versionsDir.listFiles(f -> f.isDirectory());
         if (versionDirs != null) {
             File bestMatch = null;
             int matchCount = 0;
             for (File dir : versionDirs) {
                 String name = dir.getName();
-                if (!name.contains(loader) || !name.contains(mcVersion)) continue;
+                if (!matchesLoader(name, loader, mcVersion)) continue;
                 if (!new File(dir, name + ".json").exists()) continue;
                 matchCount++;
                 if (name.equals(candidate)) {
@@ -404,8 +437,53 @@ public class GameLauncher {
             }
         }
 
-        LOG.warn("Versão modded não encontrada localmente: {}, usando vanilla {}", candidate, mcVersion);
-        return assertSafeVersionId(mcVersion, "mcVersion (perfil: " + profile.getName() + ")");
+        // Sem nada instalado: devolve o id modded para o chamador instalar.
+        // (findInstalledLoaderVersion cobre o caso sem versão de loader.)
+        // NUNCA cair para vanilla aqui — isso fazia o jogo abrir sem os mods
+        // e o usuário não tinha como perceber que o loader não subiu.
+        LOG.info("Versão modded {} ainda não instalada localmente", candidate);
+        return candidate;
+    }
+
+    /** Id da versão já instalada para esse loader + Minecraft, ou {@code null}. */
+    private String findInstalledLoaderVersion(String loader, String mcVersion) {
+        File[] dirs = new File(baseDir, "versions").listFiles(f -> f.isDirectory());
+        if (dirs == null) return null;
+
+        File best = null;
+        for (File dir : dirs) {
+            String name = dir.getName();
+            if (!matchesLoader(name, loader, mcVersion)) continue;
+            if (!new File(dir, name + ".json").exists()) continue;
+            if (best == null || dir.lastModified() > best.lastModified()) best = dir;
+        }
+        return best != null ? best.getName() : null;
+    }
+
+    /**
+     * Um diretório em {@code versions/} é do mesmo loader e do mesmo
+     * Minecraft que o perfil?
+     */
+    private static boolean matchesLoader(String dirName, String loader, String mcVersion) {
+        return switch (loader) {
+            case "forge" -> dirName.startsWith(mcVersion + "-forge-");
+            case "neoforge" -> dirName.startsWith("neoforge-" + neoForgeLinePrefix(mcVersion));
+            case "fabric" -> dirName.startsWith("fabric-loader-") && dirName.endsWith("-" + mcVersion);
+            case "quilt" -> dirName.startsWith("quilt-loader-") && dirName.endsWith("-" + mcVersion);
+            default -> false;
+        };
+    }
+
+    /**
+     * NeoForge versiona como {@code <minor do MC>.<patch do MC>.<build>}:
+     * 1.21.1 vira "21.1.", 1.21 vira "21.0.". Serve para não aceitar o
+     * NeoForge de outra linha do Minecraft.
+     */
+    private static String neoForgeLinePrefix(String mcVersion) {
+        Matcher m = Pattern.compile("^1\\.(\\d+)(?:\\.(\\d+))?").matcher(mcVersion);
+        if (!m.find()) return "";
+        String patch = m.group(2) != null ? m.group(2) : "0";
+        return m.group(1) + "." + patch + ".";
     }
 
     /**
@@ -469,12 +547,7 @@ public class GameLauncher {
         processSpawner.killAll();
     }
 
-    /**
-     * Mantido para compatibilidade: alias de killAll().
-     */
-    public void kill() {
-        processSpawner.killAll();
-    }
+    // ponytail: removed kill() alias — identical to killAll(), zero callers
 
     public boolean isRunning() {
         return processSpawner.isRunning();

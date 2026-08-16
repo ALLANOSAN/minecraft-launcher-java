@@ -34,26 +34,39 @@ public class MineLauncher extends Application {
         SettingsManager.getInstance(); // força inicialização se ainda não ocorreu
         ShortcutManager.createShortcut();
 
-        // Run update check after JavaFX is initialized
-        Platform.runLater(() -> {
+        // A checagem de atualização faz I/O de rede: fora da thread da UI,
+        // senão a janela fica congelada até o timeout se o GitHub não responder.
+        new Thread(() -> {
             UpdateService updateService = new UpdateService();
             String downloadUrl = updateService.checkVersion();
-            if (downloadUrl != null) {
-                com.minelauncher.ui.controllers.ModActions.showConfirmDialog(
-                    "Atualização",
-                    "Uma nova versão foi encontrada!",
-                    "Deseja atualizar e reiniciar o launcher?",
-                    confirmed -> {
-                        if (confirmed) {
-                            updateService.downloadAndUpdate(downloadUrl);
+            if (downloadUrl == null) return;
+
+            com.minelauncher.ui.controllers.ModActions.showConfirmDialog(
+                "Atualização",
+                "Uma nova versão foi encontrada!",
+                "Deseja atualizar e reiniciar o launcher?",
+                confirmed -> {
+                    if (!confirmed) return;
+                    new Thread(() -> {
+                        boolean started = updateService.downloadAndUpdate(downloadUrl);
+                        if (!started) {
+                            Platform.runLater(() -> com.minelauncher.ui.controllers.ModActions.showConfirmDialog(
+                                    "Atualização",
+                                    "Não foi possível atualizar",
+                                    "O download falhou ou veio corrompido. "
+                                            + "O launcher continua na versão atual.",
+                                    ok -> { }));
                         }
-                    }
-                );
-            }
-        });
+                    }, "update-download").start();
+                }
+            );
+        }, "update-check").start();
 
         try {
             Injector injector = Guice.createInjector(new LauncherModule());
+            // HIGH-11: a hook de limpeza é registrada UMA vez, aqui no entry
+            // point. Sem isso, um crash do launcher deixava o jogo órfão.
+            injector.getInstance(com.minelauncher.launcher.GameLauncher.class).registerShutdownHook();
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/fxml/main.fxml"));
             loader.setControllerFactory(new GuiceControllerFactory(injector));
             

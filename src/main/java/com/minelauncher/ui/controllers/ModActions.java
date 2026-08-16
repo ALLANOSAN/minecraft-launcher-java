@@ -4,6 +4,7 @@ import com.minelauncher.models.ModInfo;
 import com.minelauncher.models.ModVersionInfo;
 import com.minelauncher.models.LaunchProfile;
 import com.minelauncher.mods.ModManager;
+import com.minelauncher.mods.ModpackMetadata;
 import com.minelauncher.profiles.ProfileManager;
 import com.minelauncher.settings.SettingsManager;
 import javafx.application.Platform;
@@ -173,66 +174,15 @@ public class ModActions {
                         });
                     });
 
-                    String profileName = mod.getName();
-                    String mcVersion = "1.20.1";
-                    String modLoader = "vanilla";
-                    String modLoaderVersion = "";
                     File modpackDir = new File(baseDir, "modpacks/" + sanitizeName(mod.getName()));
-
-                    if (mod.getGameVersions() != null && !mod.getGameVersions().isEmpty()) {
-                        mcVersion = mod.getGameVersions().get(0);
-                    }
-                    if (mod.getLoaders() != null && !mod.getLoaders().isEmpty()) {
-                        String loader = mod.getLoaders().get(0).toLowerCase();
-                        if (loader.contains("neoforge")) modLoader = "neoforge";
-                        else if (loader.contains("forge")) modLoader = "forge";
-                        else if (loader.contains("fabric")) modLoader = "fabric";
-                        else if (loader.contains("quilt")) modLoader = "quilt";
-                    }
-
-                    File cfManifest = new File(modpackDir, "manifest.json");
-                    if (cfManifest.exists()) {
-                        String json = java.nio.file.Files.readString(cfManifest.toPath());
-                        com.google.gson.JsonObject obj = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
-                        if (obj.has("minecraft")) {
-                            com.google.gson.JsonObject mc = obj.getAsJsonObject("minecraft");
-                            if (mc.has("version")) mcVersion = mc.get("version").getAsString();
-                            if (mc.has("modLoaders")) {
-                                com.google.gson.JsonArray loaders = mc.getAsJsonArray("modLoaders");
-                                if (loaders.size() > 0) {
-                                    String loaderId = loaders.get(0).getAsJsonObject().get("id").getAsString();
-                                    if (loaderId.contains("neoforge")) { modLoader = "neoforge"; modLoaderVersion = loaderId.replace("neoforge-", ""); }
-                                    else if (loaderId.contains("forge")) { modLoader = "forge"; modLoaderVersion = loaderId.replace("forge-", ""); }
-                                    else if (loaderId.contains("fabric")) { modLoader = "fabric"; }
-                                    else if (loaderId.contains("quilt")) { modLoader = "quilt"; }
-                                }
-                            }
-                        }
-                    }
-
-                    LaunchProfile newProfile = new LaunchProfile(profileName, mcVersion);
-                    newProfile.setModLoader(modLoader);
-                    newProfile.setModLoaderVersion(modLoaderVersion);
-                    newProfile.setGameDir(modpackDir.getAbsolutePath());
+                    LaunchProfile newProfile = buildModpackProfile(mod.getName(), modpackDir, mod);
                     profileManager.addProfile(newProfile);
 
                 } else {
                     LaunchProfile profile = profileManager.getActiveProfile();
                     if (profile == null) throw new Exception("Nenhum perfil ativo");
 
-                    // Resolver diretório do jogo do perfil
-                    File gameDir;
-                    if (profile.getGameDir() != null && !profile.getGameDir().isBlank()) {
-                        File gd = new File(profile.getGameDir());
-                        if (gd.isAbsolute()) {
-                            gameDir = gd;
-                        } else {
-                            gameDir = new File(baseDir, profile.getGameDir());
-                        }
-                    } else {
-                        gameDir = baseDir;
-                    }
-                    File modsDir = new File(gameDir, "mods");
+                    File modsDir = com.minelauncher.utils.ProfilePaths.modsDir(baseDir, profile);
                     modsDir.mkdirs();
                     modManager.installMod(modsDir, mod);
 
@@ -293,7 +243,7 @@ public class ModActions {
                             .filter(x -> x.getName().equals(displayName))
                             .findFirst().orElse(null);
                     if (p != null && p.getGameDir() != null && !p.getGameDir().isBlank()) {
-                        targetDir = new File(p.getGameDir());
+                        targetDir = com.minelauncher.utils.ProfilePaths.gameDir(baseDir, p);
                         LOG.info("Perfil avulso detectado. Pasta alvo: {}", targetDir.getAbsolutePath());
                     } else {
                         LOG.info("Perfil avulso detectado sem pasta de jogo.");
@@ -350,8 +300,8 @@ public class ModActions {
             ModInfo item = controller.getLastSearchResults().get(index);
             LaunchProfile profile = profileManager.getActiveProfile();
             if (profile == null) return;
-            File modsDir = new File(SettingsManager.getInstance().getBaseDir(),
-                    profile.getGameDir() != null ? profile.getGameDir() + "/mods" : "mods");
+            File modsDir = com.minelauncher.utils.ProfilePaths.modsDir(
+                    SettingsManager.getInstance().getBaseDir(), profile);
             modManager.removeMod(modsDir, item.getFileName());
             controller.getStatusLabel().setText("Mod removido: " + item.getName());
         }
@@ -373,7 +323,7 @@ public class ModActions {
 
                 // 1) Lista subdiretórios de modpacks/ (modpacks reais baixados)
                 if (modpacksDir.exists() && modpacksDir.listFiles() != null) {
-                    for (File dir : modpacksDir.listFiles(File::isDirectory)) {
+                    for (File dir : modpacksDir.listFiles(f -> f.isDirectory())) {
                         String displayName = com.minelauncher.utils.ModpackNameResolver.resolve(
                                 dir, profileManager != null ? profileManager.getProfiles() : null);
                         displayNames.add("[Modpack] " + displayName);
@@ -388,7 +338,8 @@ public class ModActions {
                     String modpacksAbs = modpacksDir.getAbsolutePath();
                     for (LaunchProfile p : profileManager.getProfiles()) {
                         String gd = p.getGameDir();
-                        File gameDir = (gd == null || gd.isBlank()) ? null : new File(gd);
+                        File gameDir = (gd == null || gd.isBlank())
+                                ? null : com.minelauncher.utils.ProfilePaths.gameDir(baseDir, p);
                         boolean alreadyListed = gameDir != null
                                 && gameDir.exists()
                                 && gameDir.getAbsolutePath().startsWith(modpacksAbs);
@@ -528,34 +479,7 @@ public class ModActions {
                     }
                 }
 
-                String mcVersion = "1.21.1";
-                String modLoader = "vanilla";
-                String modLoaderVersion = "";
-
-                File cfManifest = new File(modpackDir, "manifest.json");
-                if (cfManifest.exists()) {
-                    String json = java.nio.file.Files.readString(cfManifest.toPath());
-                    com.google.gson.JsonObject obj = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
-                    if (obj.has("minecraft")) {
-                        com.google.gson.JsonObject mc = obj.getAsJsonObject("minecraft");
-                        if (mc.has("version")) mcVersion = mc.get("version").getAsString();
-                        if (mc.has("modLoaders")) {
-                            com.google.gson.JsonArray loaders = mc.getAsJsonArray("modLoaders");
-                            if (loaders.size() > 0) {
-                                String loaderId = loaders.get(0).getAsJsonObject().get("id").getAsString();
-                                if (loaderId.contains("neoforge")) { modLoader = "neoforge"; modLoaderVersion = loaderId.replace("neoforge-", ""); }
-                                else if (loaderId.contains("forge")) { modLoader = "forge"; modLoaderVersion = loaderId.replace("forge-", ""); }
-                                else if (loaderId.contains("fabric")) { modLoader = "fabric"; }
-                                else if (loaderId.contains("quilt")) { modLoader = "quilt"; }
-                            }
-                        }
-                    }
-                }
-
-                LaunchProfile newProfile = new LaunchProfile(modpackName, mcVersion);
-                newProfile.setModLoader(modLoader);
-                newProfile.setModLoaderVersion(modLoaderVersion);
-                newProfile.setGameDir(modpackDir.getAbsolutePath());
+                LaunchProfile newProfile = buildModpackProfile(modpackName, modpackDir, null);
                 profileManager.addProfile(newProfile);
 
                 Platform.runLater(() -> {
@@ -574,14 +498,68 @@ public class ModActions {
         }).start();
     }
 
+    /**
+     * Monta o perfil de um modpack já extraído em disco.
+     *
+     * <p>A fonte de verdade é o manifesto do próprio modpack
+     * ({@code modrinth.index.json} ou {@code manifest.json}), que é o único
+     * lugar com a <b>versão</b> do loader. Os metadados da busca
+     * ({@code searchResult}) só entram como reserva — eles trazem o nome do
+     * loader mas não a versão, e sem versão o loader não é instalado e o
+     * modpack abre como vanilla.
+     */
+    private LaunchProfile buildModpackProfile(String profileName, File modpackDir, ModInfo searchResult) {
+        ModpackMetadata meta = ModpackMetadata.fromDirectory(modpackDir);
+
+        String mcVersion = meta != null ? meta.minecraftVersion() : null;
+        String loader = meta != null ? meta.loader() : ModpackMetadata.VANILLA;
+        String loaderVersion = meta != null && meta.loaderVersion() != null ? meta.loaderVersion() : "";
+
+        if (searchResult != null) {
+            if ((mcVersion == null || mcVersion.isBlank())
+                    && searchResult.getGameVersions() != null && !searchResult.getGameVersions().isEmpty()) {
+                mcVersion = searchResult.getGameVersions().get(0);
+            }
+            if (ModpackMetadata.VANILLA.equals(loader)
+                    && searchResult.getLoaders() != null && !searchResult.getLoaders().isEmpty()) {
+                loader = normalizeLoaderName(searchResult.getLoaders().get(0));
+            }
+        }
+
+        if (mcVersion == null || mcVersion.isBlank()) {
+            LOG.warn("Modpack {} não declara versão do Minecraft; perfil criado sem versão definida",
+                    profileName);
+        }
+        if (!ModpackMetadata.VANILLA.equals(loader) && loaderVersion.isBlank()) {
+            LOG.warn("Modpack {} usa {} mas não declara a versão do loader — "
+                    + "o launcher instalará a versão compatível mais recente", profileName, loader);
+        }
+
+        LaunchProfile profile = new LaunchProfile(profileName, mcVersion);
+        profile.setModLoader(loader);
+        profile.setModLoaderVersion(loaderVersion);
+        profile.setGameDir(modpackDir.getAbsolutePath());
+        LOG.info("Perfil de modpack: {} | MC {} | {} {}", profileName, mcVersion, loader, loaderVersion);
+        return profile;
+    }
+
+    private static String normalizeLoaderName(String raw) {
+        String loader = raw == null ? "" : raw.toLowerCase();
+        if (loader.contains("neoforge")) return "neoforge";
+        if (loader.contains("forge")) return "forge";
+        if (loader.contains("fabric")) return "fabric";
+        if (loader.contains("quilt")) return "quilt";
+        return ModpackMetadata.VANILLA;
+    }
+
     public void openModsFolder() {
         LaunchProfile profile = profileManager.getActiveProfile();
         if (profile == null) {
             controller.getStatusLabel().setText("Nenhum perfil selecionado");
             return;
         }
-        File modsDir = new File(SettingsManager.getInstance().getBaseDir(),
-                profile.getGameDir() != null ? profile.getGameDir() + "/mods" : "mods");
+        File modsDir = com.minelauncher.utils.ProfilePaths.modsDir(
+                SettingsManager.getInstance().getBaseDir(), profile);
         modsDir.mkdirs();
         
         new Thread(() -> {

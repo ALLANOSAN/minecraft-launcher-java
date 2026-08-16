@@ -19,8 +19,6 @@ import com.minelauncher.profiles.ProfileManager;
 import com.minelauncher.settings.SettingsManager;
 import com.minelauncher.skin.SkinData;
 import com.minelauncher.skin.SkinManager;
-import javafx.scene.web.WebView;
-import javafx.scene.web.WebEngine;
 import java.io.*;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
@@ -167,8 +165,6 @@ public class MainController implements Initializable {
     @FXML
     private VBox skinsPane;
     @FXML
-    private StackPane skinPreviewHolder;
-    @FXML
     private Label skinInfoLabel;
     @FXML
     private TextField skinNameField;
@@ -250,7 +246,7 @@ public class MainController implements Initializable {
     private SkinManager skinManager;
 
     @FXML
-    private WebView skinWebView;
+    private com.minelauncher.skin.SkinViewer3D skinViewport;
     private SkinData currentSkinData;
 
     // Lista de resultados da última busca
@@ -504,14 +500,7 @@ public class MainController implements Initializable {
 
         LaunchProfile profile = profileManager.getActiveProfile();
         File baseDir = SettingsManager.getInstance().getBaseDir();
-        File gameDir;
-        if (profile != null && profile.getGameDir() != null && !profile.getGameDir().isEmpty()) {
-            gameDir = new File(profile.getGameDir());
-            if (!gameDir.isAbsolute())
-                gameDir = new File(baseDir, profile.getGameDir());
-        } else {
-            gameDir = baseDir;
-        }
+        File gameDir = com.minelauncher.utils.ProfilePaths.gameDir(baseDir, profile);
 
         File targetDir;
         if (selected.startsWith("[Save]")) {
@@ -540,14 +529,7 @@ public class MainController implements Initializable {
 
         LaunchProfile profile = profileManager.getActiveProfile();
         File baseDir = SettingsManager.getInstance().getBaseDir();
-        File gameDir;
-        if (profile != null && profile.getGameDir() != null && !profile.getGameDir().isEmpty()) {
-            gameDir = new File(profile.getGameDir());
-            if (!gameDir.isAbsolute())
-                gameDir = new File(baseDir, profile.getGameDir());
-        } else {
-            gameDir = baseDir;
-        }
+        File gameDir = com.minelauncher.utils.ProfilePaths.gameDir(baseDir, profile);
 
         String fileName = selected.replace("[Screenshot] ", "").split(" - ")[0].trim();
         File screenshot = new File(gameDir, "screenshots/" + fileName);
@@ -779,7 +761,7 @@ public class MainController implements Initializable {
 
         java.io.File[] files = ssDir.listFiles((dir, name) -> name.endsWith(".png") || name.endsWith(".jpg"));
         if (files != null) {
-            java.util.Arrays.sort(files, java.util.Comparator.comparingLong(java.io.File::lastModified).reversed());
+            java.util.Arrays.sort(files, java.util.Comparator.<java.io.File>comparingLong(f -> f.lastModified()).reversed());
             for (File f : files) {
                 String date = java.time.format.DateTimeFormatter
                         .ofPattern("dd/MM/yyyy HH:mm")
@@ -887,26 +869,73 @@ public class MainController implements Initializable {
     }
 
     /**
+     * Envia a skin carregada para a conta Microsoft — é o que faz o jogo
+     * passar a usá-la. Sem isso, o que se vê aqui é só prévia.
+     */
+    @FXML
+    private void applySkinToAccount() {
+        if (currentSkinData == null || currentSkinData.getImage() == null) {
+            statusLabel.setText("Carregue uma skin antes de aplicar.");
+            return;
+        }
+
+        GameProfile account = SettingsManager.getInstance().getSelectedAccount();
+        statusLabel.setText("Enviando skin para a Mojang...");
+        progressBar.setProgress(-1);
+
+        new Thread(() -> {
+            GameProfile renewed;
+            try {
+                // Token vencido é o motivo mais comum de 401 aqui.
+                renewed = authService.refreshIfNeeded(account);
+            } catch (RuntimeException e) {
+                showSkinUploadResult(false, "Sessão expirada: faça login de novo com a conta Microsoft.");
+                return;
+            }
+
+            skinManager.applyToAccount(renewed, currentSkinData.getImage())
+                    .whenComplete((ignored, error) -> {
+                        if (error == null) {
+                            showSkinUploadResult(true,
+                                    "Skin aplicada na conta " + renewed.getName()
+                                            + ". Entre no jogo para ver.");
+                        } else {
+                            Throwable cause = error.getCause() != null ? error.getCause() : error;
+                            showSkinUploadResult(false, cause.getMessage());
+                        }
+                    });
+        }, "skin-upload").start();
+    }
+
+    private void showSkinUploadResult(boolean ok, String message) {
+        Platform.runLater(() -> {
+            statusLabel.setText(message);
+            progressBar.setProgress(0);
+            if (ok) setReady(); else setError();
+        });
+    }
+
+    /**
      * Aplica uma SkinData ao preview 3D e atualiza a label de info.
      */
     private void applySkin(SkinData skin) {
-        if (skin == null || skin.getImage() == null) return;
+        if (skin == null) return;
         currentSkinData = skin;
         
-        String skinUrl = skin.getTextureUrl();
-        // Fallback: se não tiver URL, tenta usar o Crafatar com o UUID
-        if (skinUrl == null && skin.getUuid() != null) {
-             skinUrl = "https://crafatar.com/skins/" + skin.getUuid();
-        }
-
-        if (skinUrl != null) {
-            loadSkinInWebView(skinUrl, false);
+        // O modelo 3D é montado a partir do próprio PNG da skin — não
+        // depende de serviço de render externo nem de conexão.
+        if (skin.getImage() != null) {
+            skinViewport.setSkin(skin.getImage());
+            skinViewport.resetView();
+            statusLabel.setText("Skin carregada");
         } else {
-            statusLabel.setText("Não foi possível renderizar a skin.");
+            skinViewport.setSkin(null);
+            statusLabel.setText("Nenhuma imagem de skin disponível.");
         }
         
         skinInfoLabel.setText(skin.getDisplayLabel());
         
+        // Se veio de busca por nome ou URL, limpa o campo
         if (skin.getSource() == SkinData.Source.MOJANG || skin.getSource() == SkinData.Source.NAMEMC) {
             skinNameField.clear();
         } else if (skin.getSource() == SkinData.Source.URL) {
@@ -914,61 +943,14 @@ public class MainController implements Initializable {
         }
     }
 
-    private String getSkinView3dJs() {
-        try (java.io.InputStream is = getClass().getResourceAsStream("/web/skinview3d.bundle.js")) {
-            if (is != null) return new String(is.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            LOG.warn("skinview3d.bundle.js não encontrado no classpath", e);
-        }
-        return null;
-    }
-
-    private void loadSkinInWebView(String skinUrl, boolean isSlim) {
-        String js = getSkinView3dJs();
-        String scriptTag = js != null
-            ? "<script>\n" + js + "\n</script>"
-            : "<script src=\"https://unpkg.com/skinview3d@2.2.1/bundles/skinview3d.bundle.js\"></script>";
-
-        WebEngine engine = skinWebView.getEngine();
-        String html = """
-            <!DOCTYPE html>
-            <html>
-            <head>
-              <meta charset="UTF-8">
-              <style>
-                * { margin:0; padding:0; }
-                html, body { width:100%%; height:100%%; background:#1a1a2e; overflow:hidden; }
-                canvas { display:block; width:100%%; height:100%%; }
-              </style>
-            </head>
-            <body>
-              <canvas id="skin_container"></canvas>
-              %s
-              <script>
-                const viewer = new skinview3d.SkinViewer({
-                  canvas: document.getElementById("skin_container"),
-                  width: 360,
-                  height: 400,
-                  skin: "%s"
-                });
-                viewer.playerObject.skin.slim = %s;
-                viewer.animation = new skinview3d.WalkingAnimation();
-                viewer.animation.speed = 0.8;
-                viewer.autoRotate = true;
-                viewer.autoRotateSpeed = 0.8;
-                viewer.controls.enableRotate = true;
-                viewer.controls.enableZoom = true;
-              </script>
-            </body>
-            </html>
-            """.formatted(scriptTag, skinUrl, isSlim);
-        engine.loadContent(html);
-    }
-
     /**
      * Carrega a skin da conta atualmente logada (assíncrono).
      */
     private void loadAccountSkinAsync() {
+        // Steve na frente enquanto a Mojang responde: visor vazio parece
+        // painel quebrado, e para conta offline ele é o resultado final.
+        skinViewport.setSkin(skinManager.getDefaultSkin());
+
         GameProfile account = SettingsManager.getInstance().getSelectedAccount();
         if (account == null || account.getUuid() == null) {
             LOG.debug("Sem conta logada com UUID — skin não será auto-carregada");
@@ -979,6 +961,12 @@ public class MainController implements Initializable {
                 if (skin != null) {
                     applySkin(skin);
                     LOG.info("Skin de {} carregada automaticamente", skin.getOwnerName());
+                } else {
+                    // Conta offline não tem skin na Mojang (a API devolve 204).
+                    // Mostrar o Steve é o que o próprio jogo faz — melhor que
+                    // um visor vazio sem explicação.
+                    skinViewport.setSkin(skinManager.getDefaultSkin());
+                    skinInfoLabel.setText("Skin padrão (a conta não tem skin na Mojang)");
                 }
             });
         });
@@ -1030,13 +1018,8 @@ public class MainController implements Initializable {
     }
 
     private File resolveGameDir(LaunchProfile profile) {
-        if (profile.getGameDir() != null && !profile.getGameDir().isEmpty()) {
-            File dir = new File(profile.getGameDir());
-            if (!dir.isAbsolute())
-                return new File(SettingsManager.getInstance().getBaseDir(), profile.getGameDir());
-            return dir;
-        }
-        return SettingsManager.getInstance().getBaseDir();
+        return com.minelauncher.utils.ProfilePaths.gameDir(
+                SettingsManager.getInstance().getBaseDir(), profile);
     }
 
     private void openInFileManager(File dir) {
@@ -1324,7 +1307,7 @@ public class MainController implements Initializable {
 
             if (alert.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK)
                 return;
-            gameLauncher.kill();
+            gameLauncher.killAll();
         }
         stopLiveUpdates();
         Platform.exit();
@@ -1682,6 +1665,12 @@ public class MainController implements Initializable {
                 statusLabel.setText("Minecraft em execução!");
                 playButton.setText("Jogando...");
                 setPlaying();
+                // A opção "manter launcher aberto" existia nas configurações
+                // mas nunca era consultada. Desligada, o launcher sai da
+                // frente enquanto o jogo roda.
+                if (!SettingsManager.getInstance().isKeepLauncherOpen() && stage != null) {
+                    stage.setIconified(true);
+                }
             }),
             () -> Platform.runLater(() -> {
                 statusLabel.setText("Jogo encerrado");
@@ -1689,6 +1678,9 @@ public class MainController implements Initializable {
                 playButton.setDisable(false);
                 progressBar.setProgress(0);
                 setReady();
+                if (stage != null && stage.isIconified()) {
+                    stage.setIconified(false);
+                }
             }),
             e -> Platform.runLater(() -> {
                 statusLabel.setText("Erro ao iniciar: " + e.getMessage());

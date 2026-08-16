@@ -26,14 +26,8 @@ public class FileSystemUIService {
     }
 
     public static File resolveGameDir(LaunchProfile profile, File baseDir) {
-        if (profile.getGameDir() != null && !profile.getGameDir().isEmpty()) {
-            File dir = new File(profile.getGameDir());
-            if (!dir.isAbsolute()) {
-                dir = new File(baseDir, profile.getGameDir());
-            }
-            dir.mkdirs();
-            return dir;
-        }
-        return baseDir;
+        File dir = com.minelauncher.utils.ProfilePaths.gameDir(baseDir, profile);
+        dir.mkdirs();
+        return dir;
     }
 }

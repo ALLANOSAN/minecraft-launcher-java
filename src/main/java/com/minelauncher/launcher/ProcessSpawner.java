@@ -153,7 +153,7 @@ public class ProcessSpawner {
 
     public boolean isRunning() {
         synchronized (activeProcesses) {
-            return activeProcesses.stream().anyMatch(Process::isAlive);
+            return activeProcesses.stream().anyMatch(p -> p.isAlive());
         }
     }
 }

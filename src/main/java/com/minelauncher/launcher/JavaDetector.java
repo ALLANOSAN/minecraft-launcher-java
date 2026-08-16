@@ -59,7 +59,6 @@ public class JavaDetector {
     }
 
     private static void detectMinecraftRuntimes(List<JavaInstall> installs) {
-        String os = System.getProperty("os.name").toLowerCase();
         String home = System.getProperty("user.home");
         File runtimeDir = new File(home, ".minecraft/runtime");
 
@@ -73,22 +72,9 @@ public class JavaDetector {
         //   ~/.minecraft/runtime/<runtime-name>/<os-arch>/   (contém: bin/, conf/, etc.)
         //   ~/.minecraft/runtime/<runtime-name>/<os-arch>/<runtime-name>/bin/java  (Linux/Mac)
         //   ~/.minecraft/runtime/<runtime-name>/windows-x64/bin/java               (Windows)
-        String osKey;
-        if (os.contains("win")) {
-            String arch = System.getProperty("os.arch");
-            osKey = arch.contains("64") ? "windows-x64" : "windows-x86";
-        } else if (os.contains("mac")) {
-            String arch = System.getProperty("os.arch");
-            osKey = arch.contains("aarch64") || arch.contains("arm") ? "mac-os-arm64" : "mac-os";
-        } else {
-            // Linux: arm -> linux-arm64, x64 -> linux (default), x86 -> linux-x86
-            String arch = System.getProperty("os.arch");
-            boolean is64 = arch.contains("64");
-            boolean isArm = arch.contains("aarch64") || arch.contains("arm");
-            osKey = isArm ? "linux-arm64" : is64 ? "linux" : "linux-x86";
-        }
+        String osKey = com.minelauncher.utils.PlatformUtil.getMojangOSKey();
 
-        File[] runtimes = runtimeDir.listFiles(File::isDirectory);
+        File[] runtimes = runtimeDir.listFiles(f -> f.isDirectory());
         if (runtimes == null) return;
 
         for (File runtimeEntry : runtimes) {

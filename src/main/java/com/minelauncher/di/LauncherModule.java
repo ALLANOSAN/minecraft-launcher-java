@@ -1,6 +1,7 @@
 package com.minelauncher.di;
 
 import com.google.inject.AbstractModule;
+import com.google.inject.Provides;
 import com.google.inject.Singleton;
 import com.minelauncher.launcher.GameLauncher;
 import com.minelauncher.launcher.VersionManager;
@@ -20,11 +21,11 @@ public class LauncherModule extends AbstractModule {
         bind(VersionManager.class).toInstance(new VersionManager(SettingsManager.getInstance().getBaseDir()));
         bind(ProfileManager.class).toInstance(new ProfileManager(SettingsManager.getInstance().getBaseDir()));
         bind(ModManager.class).toInstance(new ModManager(SettingsManager.getInstance().getBaseDir()));
-        bind(GameLauncher.class).toInstance(new GameLauncher(SettingsManager.getInstance().getBaseDir(), 
-                new VersionManager(SettingsManager.getInstance().getBaseDir())));
+        // ponytail: GameLauncher moved to @Provides below so it reuses the injected VersionManager
+        // (was creating a second VersionManager via new)
         
         bind(BackupService.class).in(Singleton.class);
-        bind(DiscordService.class).in(Singleton.class);
+        // ponytail: DiscordService deleted — dead code stub, no dep in pom.xml
         bind(UpdateService.class).in(Singleton.class);
         bind(AuthService.class).in(Singleton.class);
         bind(VersionInstallationService.class).in(Singleton.class);
@@ -34,5 +35,10 @@ public class LauncherModule extends AbstractModule {
         bind(WindowService.class).in(Singleton.class);
         bind(ModActions.class).in(Singleton.class);
         bind(SkinManager.class).in(Singleton.class);
+    }
+
+    @Provides @Singleton
+    GameLauncher provideGameLauncher(VersionManager versionManager) {
+        return new GameLauncher(SettingsManager.getInstance().getBaseDir(), versionManager);
     }
 }
