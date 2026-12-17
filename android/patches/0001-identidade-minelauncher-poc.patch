@@ -1,0 +1,37 @@
+diff --git a/app_pojavlauncher/build.gradle b/app_pojavlauncher/build.gradle
+index 11a696b7f..13372a634 100644
+--- a/app_pojavlauncher/build.gradle
++++ b/app_pojavlauncher/build.gradle
+@@ -100,7 +100,7 @@ android {
+     }
+ 
+     defaultConfig {
+-        applicationId "org.angelauramc.amethyst"
++        applicationId "com.minelauncher.android.poc"
+         minSdkVersion 21
+         targetSdkVersion 34
+         versionCode 10000000
+@@ -117,16 +117,17 @@ android {
+ 
+     buildTypes {
+         debug {
+-            applicationIdSuffix '.debug'
++            // MineLauncher PoC: pacote próprio para conviver com o Amethyst instalado
++            applicationIdSuffix ''
+             minifyEnabled false
+             shrinkResources false
+             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+             signingConfig signingConfigs.customDebug
+-            resValue "string", "app_name", "Amethyst (Debug)"
+-            resValue "string", "app_short_name", "Amethyst (Debug)"
+-            resValue 'string', 'application_package', 'org.angelauramc.amethyst.debug'
+-            resValue 'string', 'storageProviderAuthorities', 'org.angelauramc.amethyst.scoped.gamefolder.debug'
+-            resValue 'string', 'shareProviderAuthority', 'org.angelauramc.amethyst.scoped.controlfolder.debug'
++            resValue "string", "app_name", "MineLauncher PoC"
++            resValue "string", "app_short_name", "MineLauncher PoC"
++            resValue 'string', 'application_package', 'com.minelauncher.android.poc'
++            resValue 'string', 'storageProviderAuthorities', 'com.minelauncher.android.poc.scoped.gamefolder'
++            resValue 'string', 'shareProviderAuthority', 'com.minelauncher.android.poc.scoped.controlfolder'
+         }
+         proguard {
+             initWith debug
