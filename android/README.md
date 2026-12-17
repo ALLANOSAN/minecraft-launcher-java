@@ -25,16 +25,18 @@ Aparelho testado: POCO X7 Pro (Android 16, Mali-G720, arm64-v8a).
 
 ## Passo a passo
 
+Todos os comandos desta seção partem da raiz do repositório. O build roda em
+subshell (`( ... )`), então o terminal não muda de diretório.
+
 ```bash
 # 1. Clona o Amethyst no commit fixo e aplica os patches (em android/vendor)
 android/scripts/preparar.sh
 
 # 2. Compila o APK de debug
-cd android/vendor/amethyst
-./gradlew :app_pojavlauncher:assembleDebug
+(cd android/vendor/amethyst && ./gradlew --no-daemon :app_pojavlauncher:assembleDebug)
 
 # 3. Instala
-adb install -r app_pojavlauncher/build/outputs/apk/debug/app_pojavlauncher-debug.apk
+adb install -r android/vendor/amethyst/app_pojavlauncher/build/outputs/apk/debug/app_pojavlauncher-debug.apk
 ```
 
 4. Abra o app uma vez pelo ícone do launcher do Amethyst. Isso cria as pastas
@@ -72,6 +74,7 @@ O log do jogo fica em
 
 ```bash
 adb shell cat /sdcard/Android/data/com.minelauncher.android.poc/files/latestlog.txt
+mkdir -p android/resultados
 adb pull /sdcard/Android/data/com.minelauncher.android.poc/files/latestlog.txt android/resultados/
 ```
 
@@ -92,8 +95,9 @@ Depois de editar algo em `android/vendor/amethyst`, gere um novo patch com
 ## Licença
 
 O Amethyst-Android é LGPL-3.0. A base é o commit em `AMETHYST_COMMIT`
-(`9423d6054115767b56de7ed0b83ed18fc1eba3c2`) e todas as nossas mudanças estão
-em `patches/`, que são o código de origem das alterações.
+(`9423d6054115767b56de7ed0b83ed18fc1eba3c2`, de
+https://github.com/AngelAuraMC/Amethyst-Android) e todas as nossas mudanças
+estão em `patches/`, que são o código de origem das alterações.
 
 ## Problemas conhecidos
 

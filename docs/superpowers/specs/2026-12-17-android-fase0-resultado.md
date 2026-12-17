@@ -11,7 +11,7 @@ Os quatro critérios passaram. O caminho "Amethyst como base" funciona no aparel
 
 | # | Critério | Resultado | Evidência |
 |---|---|---|---|
-| S1 | JVM 21 sobe no app | Passou | Runtime External-21 baixado pelo Amethyst para `/data/user/0/com.minelauncher.android.poc/runtimes/External-21`; RAM alocada 2048 MB |
+| S1 | JVM 21 sobe no app | Passou | Runtime External-21 baixado pelo Amethyst para `/data/user/0/com.minelauncher.android.poc/runtimes/External-21`; RAM alocada 2048 MB. No log do jogo (`latestlog-mobileglues.txt`): `JAVA_HOME=/data/user/0/com.minelauncher.android.poc/runtimes/External-21` e pilhas de exceção com frames `java.base/...` (código da JVM rodando) |
 | S2 | Tela de título do 1.21.1 | Passou | Renderizada com MobileGlues: "Graphics device: ARM Mali-G720 MC7 (OpenGL ES 3)" |
 | S3 | Mundo novo carrega e renderiza | Passou | Mundo `snowy_plains` criado pelo toque; F3: **121 fps**, gráficos fast, fancy clouds, servidor integrado 4,3 ms/tick |
 | S4 | Mesmo com Zink (opcional) | Passou | Renderer interno `opengles3_desktopgl_zink_kopper`, "zink (Mali-G720 MC7)", OpenGL 4.6 Compatibility Profile, Mesa 23.0.4: **74 fps**, GPU 51% |
