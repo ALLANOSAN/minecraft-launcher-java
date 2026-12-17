@@ -1,7 +1,7 @@
 # Fase 0 — Prova de conceito do MineLauncher Android
 
 **Data:** 2026-12-17
-**Status:** design aguardando revisão
+**Status:** aprovado; revisado em 2026-12-17 (divisão 0a/0b)
 **Plano geral:** monorepo `core` + `desktop` + `android`, fases 0 a 7 (ver conversa de 2026-12-17)
 
 ## Objetivo
@@ -38,127 +38,88 @@ funcionou, FPS medido e problemas encontrados.
 - Loaders, mods e modpacks (fases 4 e 5)
 - Interface em Compose, editor de controles (fases 2 e 7)
 - Vulkan nativo do 26.4+ (fase 6)
-- Mudanças no build Maven do launcher de PC além do dump de argumentos
-  (a conversão para Gradle é a fase 1)
+- Qualquer mudança no launcher de PC (a conversão para Gradle é a fase 1)
 
-## Onde fica no repositório
+## Divisão da fase (revisão de 2026-12-17)
 
-```
-android/                      projeto Gradle independente nesta fase
-├── app/                      app Kotlin (uma Activity de início + GameActivity)
-│   └── src/main/cpp/         ponte JNI compilada com o NDK (CMake)
-├── scripts/fetch-deps.sh     baixa JRE, LWJGL Android e MobileGlues
-└── README.md                 como montar e rodar a prova
-```
+Ao ler o código do Amethyst (fork ativo do Pojav, LGPL-3) ficou claro que a
+ponte nativa (`libpojavexec`) depende de umas 20 classes Java com nomes
+fixos e de uma sequência longa antes de subir a JVM (hooks com bytehook,
+`LD_LIBRARY_PATH`, agente `MioLibPatcher`, variáveis por renderizador,
+GLFW própria). Uma "cola mínima" escrita do zero seria chute. Por isso:
 
-Binários grandes (JRE, `.so`, jars do LWJGL) **não vão para o git**. O
-`fetch-deps.sh` baixa cada um de uma URL fixa com versão definida e confere
-o SHA-256; as pastas de destino ficam no `.gitignore`.
+- **0a — teste com o Amethyst pronto.** Instalar o APK do Amethyst 1.1.7 no
+  aparelho, rodar o 1.21.1 com MobileGlues e com Zink, anotar o FPS. Responde
+  S2–S4 sem escrever código.
+- **0b — nossa prova partindo do Amethyst.** O Amethyst é trazido para
+  `android/` numa versão fixa, compilado pelo terminal e modificado aos
+  poucos por patches nossos. Cada passo é testado no aparelho.
 
-## Componentes
-
-### 1. Runtime Java (JRE 21 para Android)
-
-- Origem: build arm64 do projeto `android-openjdk-build-multiarch`
-  (o mesmo que o ecossistema Pojav usa)
-- Vai como asset do APK e é extraído para `filesDir/runtimes/jre21` na
-  primeira execução. Um arquivo marcador evita extrair de novo.
-- Fica no armazenamento **interno** do app de propósito: o externo
-  (`/sdcard/Android/data/...`) é montado sem permissão de execução, e o
-  `dlopen` das bibliotecas da JVM falharia.
-
-### 2. Ponte nativa (JNI)
-
-Responsável por:
-
-1. receber o `ANativeWindow` da `SurfaceView`
-2. carregar o renderizador (MobileGlues ou Zink) antes da JVM
-3. fazer `dlopen` da `libjli.so` do JRE e chamar `JLI_Launch` com os
-   argumentos, **dentro do processo** (sem `exec`, que o Android bloqueia
-   para binários em dados do app)
-4. redirecionar stdout/stderr da JVM para `latestlog.txt`
-5. implementar a GLFW "de mentira" que o LWJGL chama: janela = a surface,
-   eventos de entrada vindos do Kotlin
-
-Decisão: **reaproveitar o código C dos forks do Pojav** (LGPL-3), copiado
-para `android/app/src/main/cpp/` com o aviso de licença, em vez de escrever
-do zero. Os nomes das funções JNI dependem do pacote Java
-(`Java_net_kdt_pojavlaunch_...`). Na fase 0 a cola Java mantém o pacote
-original para não precisar mexer no C; renomear fica para depois.
-
-**Primeira tarefa da fase:** escolher a fonte (PojavLauncher upstream ou um
-fork ativo como Amethyst/Zalith) olhando qual tem a ponte mais limpa e
-compatível com Java 21 + MobileGlues. Registrar a escolha e o commit de
-origem no README.
-
-### 3. LWJGL para Android
-
-- Jars e `.so` do LWJGL 3 compilados para Android, da mesma fonte da ponte
-- No classpath, **substituem** os jars `lwjgl*` do desktop listados no JSON
-  da versão 1.21.1
-
-### 4. Renderizador
-
-- **MobileGlues** (padrão): OpenGL de desktop traduzido para OpenGL ES 3.2.
-  Versão fixa baixada pelo `fetch-deps.sh`; conferir a licença antes de
-  empacotar.
-- **Zink** (S4, opcional): build do Mesa para Android usada pelos forks
-- A escolha é uma constante no código nesta fase
-
-### 5. Arquivos do jogo
-
-Não há download no app nesta fase. Os arquivos saem do launcher de PC:
-
-1. No PC, o launcher atual já baixa o 1.21.1 em `~/.minecraft`
-2. `adb push` de `versions/1.21.1`, `libraries/` e `assets/` para a pasta
-   externa do app (`/sdcard/Android/data/<pacote>/files/minecraft`). Jars e
-   assets não precisam de permissão de execução, então o externo serve.
-3. Os argumentos de lançamento vêm de um dump (próximo item)
-
-### 6. Dump dos argumentos (única mudança no launcher de PC)
-
-Um modo de linha de comando no launcher de PC que monta os argumentos de
-lançamento do 1.21.1 com a lógica já testada do `GameLauncher`, troca os
-caminhos do PC pelos do Android, substitui os jars do LWJGL e grava
-`launch-args.txt`, que vai por `adb push` junto com os arquivos.
-
-Assim a fase 0 não reescreve a montagem de argumentos em Kotlin. A
-reescrita de verdade acontece quando o `core` for separado (fase 1).
-
-### 7. Entrada mínima
-
-- Toque vira mouse: tocar = clique esquerdo, arrastar = mover o cursor
-- Três botões fixos na tela: `Esc`, `F3` e `W`
-- Sem teclado virtual nem editor de controles
-
-## Fluxo
+## Onde fica no repositório (0b)
 
 ```
-MainActivity                       GameActivity (processo ":game")
-  │ extrai JRE (1ª vez)               │
-  │ botão "Iniciar" ───────────────▶  │ SurfaceView criada
-                                      │ ponte: carrega renderizador
-                                      │ ponte: lê launch-args.txt
-                                      │ ponte: JLI_Launch (thread própria)
-                                      │ toque/botões → eventos GLFW
+android/
+├── AMETHYST_COMMIT           commit fixo do Amethyst usado como base
+├── patches/                  nossas mudanças, em ordem (0001-..., 0002-...)
+├── scripts/preparar.sh       clona o Amethyst no commit fixo e aplica os patches
+├── scripts/enviar-versao.sh  copia o 1.21.1 do PC para o aparelho via adb
+├── vendor/                   (fora do git) Amethyst clonado + patches aplicados
+└── README.md                 como montar, instalar e testar
+```
+
+O código do Amethyst não entra no nosso git: entra só o commit fixo e os
+nossos patches. Isso deixa claro o que é nosso, mantém o repositório leve e
+respeita a LGPL (o código de origem é público e as mudanças estão nos
+patches).
+
+## Componentes (0b)
+
+- **Runtime Java:** o próprio Amethyst baixa o JRE 21 arm64
+  (`angelauramc-openjdk-build`, 28 MB) na primeira vez que o jogo precisa.
+- **Ponte nativa, LWJGL, GLFW, MobileGlues, Zink:** vêm do Amethyst, sem
+  alteração nesta fase.
+- **Montagem dos argumentos:** a do próprio Amethyst (`Tools.launchMinecraft`).
+  O dump de argumentos do launcher de PC sai desta fase: trocar a montagem
+  pela do nosso `core` é trabalho da fase 3, quando o `core` já existir.
+- **Arquivos do jogo:** com conta offline o Amethyst não baixa nada, só usa o
+  que já está no aparelho. O `enviar-versao.sh` copia de `~/.minecraft` do PC
+  para `/sdcard/Android/data/<pacote>/files/.minecraft` o JSON e o jar do
+  1.21.1, as bibliotecas listadas no JSON, o índice de assets e só os objetos
+  que esse índice usa.
+- **Entrada nossa:** uma `PocActivity` (patch) que cria a conta offline `Dev`,
+  cria e seleciona um perfil 1.21.1 com o renderizador escolhido e dispara o
+  fluxo normal de lançamento do Amethyst. Ela aparece como segundo ícone
+  ("MineLauncher PoC").
+- **Identidade:** pacote `com.minelauncher.android.poc`, para não conflitar
+  com o Amethyst instalado na 0a.
+- **Entrada de toque e processo do jogo:** os do Amethyst, sem alteração.
+
+## Fluxo (0b)
+
+```
+PocActivity                         fluxo do Amethyst
+  │ conta offline "Dev"               │
+  │ perfil 1.21.1 + renderizador      │
+  │ MinecraftDownloader.start ──────▶ │ confere arquivos, baixa o JRE 21 se faltar
+                                      │ MainActivity → Tools.launchMinecraft
+                                      │ JREUtils.launchJavaVM (JLI_Launch)
                                       │ log → latestlog.txt
 ```
 
-O jogo roda no processo `:game`: se a JVM cair, a `MainActivity` continua
-viva e mostra o fim do `latestlog.txt`.
-
 ## Tratamento de erro
 
-- Falha ao extrair o JRE: mensagem na tela com o motivo; nada é iniciado
-- Falha no `dlopen` do renderizador ou da `libjli`: o erro do `dlerror()`
-  vai para o log e para a tela da `MainActivity`
-- A JVM termina com código diferente de 0: a `MainActivity` mostra as
-  últimas 50 linhas do log
+- Na 0b o tratamento é o do Amethyst (diálogos de erro, `latestlog.txt`,
+  tela de saída com código da JVM). A `PocActivity` só acrescenta:
+  - JSON do 1.21.1 ausente no aparelho: mensagem pedindo para rodar o
+    `enviar-versao.sh`, sem iniciar nada
+  - qualquer exceção ao criar conta ou perfil: mensagem na tela com o motivo
+- O `enviar-versao.sh` para com erro se o 1.21.1 não estiver completo no PC
+  (JSON, jar ou índice de assets faltando) ou se não houver aparelho no `adb`
 
 ## Testes
 
-- Teste unitário (JUnit, no launcher de PC) do dump de argumentos: troca de
-  caminhos e substituição dos jars do LWJGL
+- O `enviar-versao.sh` tem um modo `--listar` que só imprime o que seria
+  copiado; é conferido contra o JSON do 1.21.1 antes do envio real
 - O resto é manual no aparelho, seguindo S1 → S4 em ordem. Emulador não
   serve: não reproduz a GPU Mali nem o carregamento nativo real.
 - O `README.md` do `android/` traz o passo a passo exato para repetir
