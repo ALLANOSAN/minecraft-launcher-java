@@ -12,6 +12,7 @@
 
     <!-- core: lógica compartilhada com o Android; desktop: launcher JavaFX -->
     <modules>
+        <module>core</module>
         <module>desktop</module>
     </modules>
 
