@@ -7,7 +7,9 @@ RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
 VENDOR="$RAIZ/vendor/amethyst"
 NOME="${1:?informe o nome do patch}"
 
-git -C "$VENDOR" add -A
+# O build do Amethyst regrava jars e arquivos "version" rastreados em
+# assets/components; isso não é mudança nossa e não pode entrar no patch.
+git -C "$VENDOR" add -A -- . ':(exclude)app_pojavlauncher/src/main/assets/components'
 if git -C "$VENDOR" diff --cached --quiet; then
   echo "nada mudou em $VENDOR" >&2
   exit 1
