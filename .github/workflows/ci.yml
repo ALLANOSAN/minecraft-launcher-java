@@ -27,7 +27,7 @@ jobs:
 
       - name: Run tests
         run: mvn -B -q test
-        # 159 testes JUnit 5 (159/159 verde local). Falha aqui bloqueia PR.
+        # Testes JUnit 5 de todos os módulos. Falha aqui bloqueia PR.
         # Adicionado após a refactor + 2 code reviews + security review.
 
       - name: Package
