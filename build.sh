@@ -51,7 +51,7 @@ case "$ACTION" in
         echo "Gerando JAR executável..."
         mvn clean package -DskipTests
         echo ""
-        echo "Build concluído! JAR gerado em: target/minecraft-launcher.jar"
+        echo "Build concluído! JAR gerado em: desktop/target/minecraft-launcher.jar"
         echo "Para rodar, use: ./launcher.sh"
         ;;
     run)
@@ -63,7 +63,7 @@ case "$ACTION" in
         echo "Criando instalador..."
         mvn clean package jpackage:jpackage -DskipTests
         echo ""
-        echo "Instalador em: target/jpackage/"
+        echo "Instalador em: desktop/target/jpackage/"
         ;;
     clean)
         echo "Limpando..."
