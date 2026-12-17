@@ -14,7 +14,10 @@ Resultado da prova: `docs/superpowers/specs/2026-12-17-android-fase0-resultado.m
 - Java 21 para rodar o Gradle
 - JDK 8 completo (o módulo MioLibPatcher usa toolchain Java 8): Temurin 8 em
   `~/.jdks` e, em `~/.gradle/gradle.properties`, a linha
-  `org.gradle.java.installations.paths=/caminho/para/o/temurin-8`
+  `org.gradle.java.installations.paths=/home/<usuário>/.jdks/jdk8u514-b01`
+  (o caminho depende de onde você extraiu o JDK 8; o usado na prova foi o
+  Temurin 8u514). Download pela API da Adoptium:
+  `https://api.adoptium.net/v3/binary/latest/8/ga/linux/x64/jdk/hotspot/normal/eclipse`
 - `adb` e depuração USB ligada no aparelho
 - A versão 1.21.1 instalada no `~/.minecraft` do PC (pelo launcher de PC)
 
@@ -30,8 +33,8 @@ android/scripts/preparar.sh
 cd android/vendor/amethyst
 ./gradlew :app_pojavlauncher:assembleDebug
 
-# 3. Instala (o caminho exato do APK pode variar; procure em build/outputs)
-adb install -r app_pojavlauncher/build/outputs/apk/debug/*arm64*.apk
+# 3. Instala
+adb install -r app_pojavlauncher/build/outputs/apk/debug/app_pojavlauncher-debug.apk
 ```
 
 4. Abra o app uma vez pelo ícone do launcher do Amethyst. Isso cria as pastas
@@ -64,12 +67,12 @@ adb shell am start -n com.minelauncher.android.poc/net.kdt.pojavlaunch.PocActivi
 
 ### Log e evidências
 
-O log do jogo é o `latestlog.txt` dentro da pasta de dados do app. Para achar
-e copiar:
+O log do jogo fica em
+`/sdcard/Android/data/com.minelauncher.android.poc/files/latestlog.txt`:
 
 ```bash
-adb shell find /sdcard/Android/data/com.minelauncher.android.poc -name latestlog.txt
-adb pull <caminho encontrado> android/resultados/
+adb shell cat /sdcard/Android/data/com.minelauncher.android.poc/files/latestlog.txt
+adb pull /sdcard/Android/data/com.minelauncher.android.poc/files/latestlog.txt android/resultados/
 ```
 
 `android/resultados/` está no `.gitignore`.
