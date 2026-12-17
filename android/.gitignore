@@ -1,0 +1,4 @@
+# Amethyst clonado pelo scripts/preparar.sh (não versionado)
+vendor/
+# Saídas temporárias dos scripts
+*.log
