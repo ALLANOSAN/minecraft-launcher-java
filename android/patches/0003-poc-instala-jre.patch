@@ -1,0 +1,29 @@
+diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PocActivity.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PocActivity.java
+index 2ae48c199..c9f71efda 100644
+--- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PocActivity.java
++++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PocActivity.java
+@@ -60,8 +60,22 @@ public class PocActivity extends Activity {
+         }
+ 
+         mostrar("Iniciando Minecraft " + VERSAO + " com " + renderer + "...");
+-        new MinecraftDownloader().start(this, null, VERSAO,
+-                new ContextAwareDoneListener(this, VERSAO));
++        // Com conta local o MinecraftDownloader não instala o Java; fazemos aqui.
++        // Roda fora da thread de UI porque pode baixar o JRE (~28 MB).
++        new Thread(() -> {
++            try {
++                JMinecraftVersionList.Version info = Tools.getVersionInfo(VERSAO);
++                if (!NewJREUtil.installNewJreIfNeeded(this, info)) {
++                    mostrar("Não foi possível preparar o Java para o " + VERSAO + ".");
++                    return;
++                }
++            } catch (Exception e) {
++                mostrar("Falha ao preparar o Java: " + e);
++                return;
++            }
++            runOnUiThread(() -> new MinecraftDownloader().start(this, null, VERSAO,
++                    new ContextAwareDoneListener(this, VERSAO)));
++        }, "poc-jre").start();
+     }
+ 
+     @Override
