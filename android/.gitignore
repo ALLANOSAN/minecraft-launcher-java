@@ -2,3 +2,5 @@
 vendor/
 # Saídas temporárias dos scripts
 *.log
+# Evidências das provas no aparelho (logs e capturas de tela), não versionadas
+resultados/
