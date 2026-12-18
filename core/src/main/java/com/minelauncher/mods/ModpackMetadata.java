@@ -1,5 +1,6 @@
 package com.minelauncher.mods;
 
+import com.minelauncher.utils.FileUtils;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -8,7 +9,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
-import java.nio.file.Files;
 
 /**
  * O que um modpack declara sobre como deve ser executado: versão do
@@ -123,7 +123,7 @@ public record ModpackMetadata(String minecraftVersion, String loader, String loa
     private static String readOrNull(File file) {
         if (file == null || !file.isFile()) return null;
         try {
-            return Files.readString(file.toPath());
+            return FileUtils.readString(file.toPath());
         } catch (Exception e) {
             LOG.debug("Não foi possível ler {}: {}", file.getName(), e.getMessage());
             return null;

@@ -1,12 +1,12 @@
 package com.minelauncher.launcher;
 
 import com.minelauncher.models.VersionDetail;
+import com.minelauncher.utils.FileUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
 
 /**
  * Responsável por montar o classpath e garantir que todas as libraries
@@ -118,7 +118,7 @@ public class LibraryVerifier {
                         needsDownload = true;
                     } else {
                         // Cria o sidecar para futuros launches pularem
-                        Files.writeString(marker.toPath(), expectedSha1);
+                        FileUtils.writeString(marker.toPath(), expectedSha1);
                         marker.setLastModified(libFile.lastModified());
                     }
                 } catch (Exception e) {
@@ -143,7 +143,7 @@ public class LibraryVerifier {
                     // então só escrevemos o sidecar se o download terminou OK.
                     if (expectedSha1 != null && libFile.exists()) {
                         File marker = new File(libFile.getParentFile(), libFile.getName() + ".sha1.ok");
-                        Files.writeString(marker.toPath(), expectedSha1);
+                        FileUtils.writeString(marker.toPath(), expectedSha1);
                         marker.setLastModified(libFile.lastModified());
                     }
                     downloaded++;

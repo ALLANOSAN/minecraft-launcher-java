@@ -5,6 +5,9 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -164,5 +167,27 @@ public final class FileUtils {
             s = "item_" + Math.abs(name.hashCode());
         }
         return s.replaceAll("\\s+", "_");
+    }
+
+    /** Equivale a Files.readString (Java 11), que não existe no Android 8. */
+    public static String readString(Path arquivo) throws IOException {
+        return new String(Files.readAllBytes(arquivo), StandardCharsets.UTF_8);
+    }
+
+    /** Equivale a Files.writeString (Java 11): cria ou substitui, em UTF-8. */
+    public static void writeString(Path arquivo, CharSequence texto) throws IOException {
+        Files.write(arquivo, texto.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Equivale a InputStream.transferTo (Java 9), que não existe no Android 8. */
+    public static long copy(InputStream entrada, OutputStream saida) throws IOException {
+        byte[] buffer = new byte[8192];
+        long total = 0;
+        int lidos;
+        while ((lidos = entrada.read(buffer)) != -1) {
+            saida.write(buffer, 0, lidos);
+            total += lidos;
+        }
+        return total;
     }
 }

@@ -8,6 +8,7 @@ import com.minelauncher.core.CoreConfig;
 import com.minelauncher.launcher.DownloadManager;
 import com.minelauncher.models.ModInfo;
 import com.minelauncher.models.ModVersionInfo;
+import com.minelauncher.utils.FileUtils;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
@@ -520,7 +521,7 @@ public class ModManager {
      */
     public void downloadCurseForgeModsFromManifest(File manifestFile, File modpackDir,
                                                      java.util.function.BiConsumer<String, Double> progress) throws IOException {
-        String manifestJson = java.nio.file.Files.readString(manifestFile.toPath());
+        String manifestJson = FileUtils.readString(manifestFile.toPath());
         JsonObject manifest = JsonParser.parseString(manifestJson).getAsJsonObject();
         JsonArray modFiles = manifest.getAsJsonArray("files");
 
@@ -657,7 +658,7 @@ public class ModManager {
 
         JsonArray modFiles;
         try {
-            String manifestJson = java.nio.file.Files.readString(manifest.toPath());
+            String manifestJson = FileUtils.readString(manifest.toPath());
             JsonObject manifestObj = JsonParser.parseString(manifestJson).getAsJsonObject();
             modFiles = manifestObj.getAsJsonArray("files");
         } catch (Exception e) {
@@ -870,7 +871,7 @@ public class ModManager {
         }
 
         if (indexFile.exists()) {
-            String indexJson = java.nio.file.Files.readString(indexFile.toPath());
+            String indexJson = FileUtils.readString(indexFile.toPath());
             JsonObject index = JsonParser.parseString(indexJson).getAsJsonObject();
             JsonArray indexedFiles = index.getAsJsonArray("files");
             File modsDir = new File(modpackDir, "mods");
@@ -914,7 +915,7 @@ public class ModManager {
                             File dest = new File(modpackDir, "manifest.json");
                             try (java.io.InputStream is = zip.getInputStream(entry);
                                  java.io.FileOutputStream fos = new java.io.FileOutputStream(dest)) {
-                                is.transferTo(fos);
+                                FileUtils.copy(is, fos);
                             }
                             LOG.info("Manifesto CurseForge extraído");
                         } else if (name.startsWith("overrides/")) {
@@ -925,7 +926,7 @@ public class ModManager {
                                 dest.getParentFile().mkdirs();
                                 try (java.io.InputStream is = zip.getInputStream(entry);
                                      java.io.FileOutputStream fos = new java.io.FileOutputStream(dest)) {
-                                    is.transferTo(fos);
+                                    FileUtils.copy(is, fos);
                                 }
                                 extracted[0]++;
                             }
@@ -956,7 +957,7 @@ public class ModManager {
 
         File manifestFile = new File(modpackDir, "launcher_manifest.json");
         com.google.gson.Gson gson = new com.google.gson.GsonBuilder().setPrettyPrinting().create();
-        java.nio.file.Files.writeString(manifestFile.toPath(), gson.toJson(manifest));
+        FileUtils.writeString(manifestFile.toPath(), gson.toJson(manifest));
         LOG.info("Manifesto do launcher salvo: {}", manifestFile.getAbsolutePath());
     }
 
@@ -974,7 +975,7 @@ public class ModManager {
             File manifest = new File(dir, "manifest.json");
             if (manifest.exists()) {
                 try {
-                    String json = java.nio.file.Files.readString(manifest.toPath());
+                    String json = FileUtils.readString(manifest.toPath());
                     JsonObject obj = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
                     ModInfo mod = new ModInfo();
                     mod.setId(obj.get("id").getAsString());
@@ -1000,7 +1001,7 @@ public class ModManager {
         File manifest = new File(modpackDir, "manifest.json");
         if (manifest.exists()) {
             try {
-                String json = java.nio.file.Files.readString(manifest.toPath());
+                String json = FileUtils.readString(manifest.toPath());
                 JsonObject obj = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
                 LOG.info("Removendo modpack: {}", obj.get("name").getAsString());
             } catch (com.google.gson.JsonSyntaxException | java.io.IOException e) {
@@ -1022,7 +1023,7 @@ public class ModManager {
             File manifest = new File(dir, "manifest.json");
             if (manifest.exists()) {
                 try {
-                    String json = java.nio.file.Files.readString(manifest.toPath());
+                    String json = FileUtils.readString(manifest.toPath());
                     JsonObject obj = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
                     if (modpackName.equals(obj.get("name").getAsString())) {
                         deleteDirectory(dir);

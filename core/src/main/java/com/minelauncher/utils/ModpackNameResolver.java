@@ -7,7 +7,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
-import java.nio.file.Files;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -47,7 +46,7 @@ public final class ModpackNameResolver {
             File manifest = new File(modpackDir, mf);
             if (!manifest.exists()) continue;
             try {
-                String json = Files.readString(manifest.toPath());
+                String json = FileUtils.readString(manifest.toPath());
                 JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
                 if (obj.has("name")) {
                     String n = obj.get("name").getAsString();
