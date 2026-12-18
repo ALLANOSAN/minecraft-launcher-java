@@ -51,7 +51,7 @@ public class ShortcutManager {
                 "Name=MineLauncher\n" +
                 "Comment=Launcher de Minecraft\n" +
                 "Exec=\"" + currentDir + "/launcher.sh\"\n" +
-                "Icon=\"" + currentDir + "/src/main/resources/images/logo.png\"\n" +
+                "Icon=\"" + currentDir + "/desktop/src/main/resources/images/logo.png\"\n" +
                 "Terminal=false\n" +
                 "Type=Application\n" +
                 "Categories=Game;\n";
@@ -89,7 +89,7 @@ public class ShortcutManager {
         // mesmo que contenha aspas, $, variáveis etc. (anteriormente interpolava
         // direto em -Command, o que era vetor de injeção.)
         String targetPath = currentDir + "launcher.bat";
-        String iconPath = currentDir + "src\\main\\resources\\images\\logo.png";
+        String iconPath = currentDir + "desktop\\src\\main\\resources\\images\\logo.png";
 
         // PowerShell com strings single-quoted (sem interpolação de variáveis).
         // Aspas simples no path são duplicadas (regra de escape do PowerShell).
