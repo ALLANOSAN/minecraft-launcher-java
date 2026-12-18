@@ -14,7 +14,7 @@
 
 - Tudo em português do Brasil (comentários, commits, textos de tela). Commits terminam com `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - Pacote do app: sempre `com.minelauncher.android.poc`. Instalar com `adb -s SOJFJJZXQ859DAP7 install -r`. Nunca instalar outro pacote.
-- Nosso código Java: pacote `com.minelauncher.android`. Android mínimo: API 26. Java 17.
+- Nosso código Java: pacote `com.minelauncher.android`. Android mínimo: API 26. Sintaxe Java 8 (o app do Amethyst compila em 1.8; o core vem em Java 17 já compilado).
 - `core`: sem dependência nova; continua passando em `mvn -B -q clean verify` (164 testes no início deste plano).
 - O vendor (`android/vendor/amethyst`) não é versionado. Toda mudança nele vira patch com `android/scripts/novo-patch.sh <nome>` (o script numera, grava em `android/patches/` e commita no git do vendor). Os jars e arquivos `version` em `app_pojavlauncher/src/main/assets/components` são regravados pelo build e nunca entram em patch (o script já os exclui).
 - Build do APK: `(cd android/vendor/amethyst && ./gradlew --no-daemon -q :app_pojavlauncher:assembleDebug)`. APK: `android/vendor/amethyst/app_pojavlauncher/build/outputs/apk/debug/app_pojavlauncher-debug.apk`.
@@ -223,7 +223,7 @@ project(':core-gradle').projectDir = file('../core-gradle')
 
 - [ ] **Passo 5: Vendor — `app_pojavlauncher/build.gradle`.**
   - `minSdkVersion 21` → `minSdkVersion 26`.
-  - `compileOptions`: `JavaVersion.VERSION_1_8` → `JavaVersion.VERSION_17` (as duas linhas).
+  - `compileOptions` **continua em Java 8** (comentário explicando): o motor declara classes em `dalvik.annotation.*`, que não compilam com fonte Java 9+. O core chega em Java 17 pelo `:core-gradle`; nosso código usa sintaxe Java 8 (lambdas sim; `var`, `record` e switch novo não).
   - Dentro de `android { ... }`, logo após `compileOptions`:
 
 ```groovy
@@ -247,7 +247,7 @@ project(':core-gradle').projectDir = file('../core-gradle')
 
 - [ ] **Passo 7: Build.** `(cd android/vendor/amethyst && ./gradlew --no-daemon -q :app_pojavlauncher:assembleDebug)` → sucesso. `unzip -l <apk> | grep -c classes` ≥ 1 e `(cd android/vendor/amethyst && ./gradlew --no-daemon -q :core-gradle:jar) && ls android/core-gradle/build/libs/` mostra o jar **fora** de `assets/components`.
 
-- [ ] **Passo 8: Lint como barreira.** `(cd android/vendor/amethyst && ./gradlew --no-daemon -q :app_pojavlauncher:lintDebug)`; depois `grep -c 'id="NewApi"' app_pojavlauncher/build/reports/lint-results-debug.xml` e `grep 'id="NewApi"' -A6 ... | grep -c 'core/src/main/java'`. Anotar no relatório: se o lint lista NewApi em arquivos do core, ele cobre o core (com a Tarefa 1 feita, deve dar 0 no core). Se não analisa o core, o `ApisAndroid8Test` é a barreira. NewApi em código do **Amethyst** não é problema nosso; só anotar quantos.
+- [ ] **Passo 8: Lint como barreira.** `(cd android/vendor/amethyst && ./gradlew --no-daemon -q :app_pojavlauncher:lintDebug)`; depois `grep -c 'id="NewApi"' app_pojavlauncher/build/reports/lint-results-debug.xml` e `grep 'id="NewApi"' -A6 ... | grep -c 'core/src/main/java'`. Resultado na execução (2026-12-18): o lint **não analisa** o `java-library` (nenhuma ocorrência de `core/src/main/java` no relatório), então o `ApisAndroid8Test` é a barreira. NewApi em código do **Amethyst** não é problema nosso; só anotar quantos.
 
 - [ ] **Passo 9: Patch.** `android/scripts/novo-patch.sh build-core-e-app` → grava `android/patches/0004-build-core-e-app.patch`. Conferir que o patch remove o `gson-2.8.6.jar` e não contém nada de `assets/components`.
 

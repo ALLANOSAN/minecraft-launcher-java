@@ -1,0 +1,20 @@
+// Compila o core do launcher (o mesmo código do PC) para o app Android.
+// Versões iguais às do core/pom.xml.
+plugins { id 'java-library' }
+
+java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+}
+
+sourceSets {
+    main { java { srcDirs = ['../../core/src/main/java'] } }
+}
+
+dependencies {
+    api 'com.squareup.okhttp3:okhttp:4.12.0'
+    api 'com.google.code.gson:gson:2.10.1'
+    api 'org.slf4j:slf4j-api:2.0.11'
+}

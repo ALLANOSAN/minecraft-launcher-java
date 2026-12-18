@@ -71,8 +71,9 @@ inteiro no nosso repositório, e o patch no Amethyst fica pequeno.
 
 - `settings.gradle`: inclui `:core-gradle` apontando para `android/core-gradle`.
 - `build.gradle` raiz: tira `core-gradle` da regra que copia jars para os assets.
-- `app_pojavlauncher/build.gradle`: `minSdkVersion 26`; Java 17 em
-  `compileOptions`; `sourceSets` com `android/app/src/main/java` e `res`;
+- `app_pojavlauncher/build.gradle`: `minSdkVersion 26`; `compileOptions`
+  continua em Java 8 (o motor tem classes em `dalvik.annotation.*`, que não
+  compilam com fonte Java 9+; o core já chega compilado em Java 17); `sourceSets` com `android/app/src/main/java` e `res`;
   `implementation project(':core-gradle')`; remove o `gson-2.8.6.jar` local.
 - `AndroidManifest.xml`: declara a nossa `MainActivity`, deitada; tira a
   `PocActivity` do menu de apps (continua acessível pelo `adb`, para testes).
@@ -157,8 +158,8 @@ fases 3 a 5. A Aparência, com o visualizador 3D, fica por último.
   que o Android 8 não tem e que o compilador do Android não adapta
   (`isBlank`, `List.of` e afins ele adapta). Roda no `mvn verify`, então vale
   também para o PC.
-- **Conferência extra:** o lint do Android, com `checkDependencies`, conta
-  `NewApi` no `core`; o resultado esperado é 0.
+- O lint do Android não analisa o `java-library` do core (verificado na 2a),
+  então o teste é a única barreira.
 - As trocas no `core` (ex.: `Files.readString` → leitura por
   `Files.readAllBytes` + `new String(..., UTF_8)`) não mudam o comportamento.
   Os 164 testes do Maven continuam passando.
