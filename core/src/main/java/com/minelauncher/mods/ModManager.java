@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.minelauncher.core.CoreConfig;
 import com.minelauncher.launcher.DownloadManager;
 import com.minelauncher.models.ModInfo;
 import com.minelauncher.models.ModVersionInfo;
@@ -21,13 +22,13 @@ public class ModManager {
 
     private static final Logger LOG = LoggerFactory.getLogger(ModManager.class);
     private String getModrinthApiUrl() {
-        return com.minelauncher.settings.SettingsManager.getInstance().getModrinthApiUrl();
+        return config.modrinthApiUrl();
     }
     // O launcher fala com CurseForge através deste proxy. A chave real fica
     // server-side na Vercel (env var CURSEFORGE_API_KEY) e NUNCA é embarcada
     // no JAR.
     private String getCurseForgeProxyUrl() {
-        return com.minelauncher.settings.SettingsManager.getInstance().getCurseForgeProxyUrl();
+        return config.curseForgeProxyUrl();
     }
 
     // Cache de API com TTL de 5 minutos
@@ -40,10 +41,16 @@ public class ModManager {
 
     private final DownloadManager downloader;
     private final OkHttpClient client;
+    private final CoreConfig config;
 
     public ModManager(File baseDir) {
+        this(baseDir, CoreConfig.padrao());
+    }
+
+    public ModManager(File baseDir, CoreConfig config) {
         this.downloader = new DownloadManager();
         this.client = com.minelauncher.launcher.HttpClient.getInstance();
+        this.config = config;
     }
 
     // ==================== CACHE ====================
@@ -533,10 +540,7 @@ public class ModManager {
         // FIX H-8: usa threads configuradas pelo usuário em Configurações
         // (padrão 8). Antes era hardcoded; usuários com banda baixa ficavam
         // saturando conexão e usuários com SSD/1Gbps ficavam subutilizados.
-        int threadCount = com.minelauncher.settings.SettingsManager.getInstance().getDownloadThreads();
-        if (threadCount <= 0 || threadCount > 32) {
-            threadCount = 8;
-        }
+        int threadCount = config.threadsDeDownload();
         java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(threadCount);
         java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(total);
 
@@ -599,7 +603,7 @@ public class ModManager {
                     LOG.debug("Mod baixado: {}/{} - {}", count, total, modFileName);
 
                 } catch (Exception e) {
-                    com.minelauncher.ui.services.ErrorReporter.report(e, "ModManager: downloadCurseForgeMods");
+                    config.reportarErro(e, "ModManager: downloadCurseForgeMods");
                     failed.incrementAndGet();
                 } finally {
                     latch.countDown();
