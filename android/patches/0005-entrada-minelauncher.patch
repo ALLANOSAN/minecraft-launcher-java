@@ -1,0 +1,72 @@
+diff --git a/app_pojavlauncher/src/main/AndroidManifest.xml b/app_pojavlauncher/src/main/AndroidManifest.xml
+index 7c035e71e..75ffed8a0 100644
+--- a/app_pojavlauncher/src/main/AndroidManifest.xml
++++ b/app_pojavlauncher/src/main/AndroidManifest.xml
+@@ -47,10 +47,17 @@
+             android:name="android.max_aspect"
+             android:value="ratio_float" />
+ 
++        <!-- MineLauncher: tela principal do nosso app (código em android/app) -->
++        <activity
++            android:name="com.minelauncher.android.MainActivity"
++            android:exported="false"
++            android:theme="@style/ML.Tema"
++            android:screenOrientation="sensorLandscape"
++            android:configChanges="keyboardHidden|keyboard|navigation" />
+         <activity
+             android:name=".TestStorageActivity"
+             android:exported="true"
+-            android:label="@string/app_short_name"
++            android:label="@string/ml_app_nome"
+             android:launchMode="singleTop">
+             <intent-filter>
+                 <action android:name="android.intent.action.MAIN" />
+@@ -58,16 +65,11 @@
+                 <category android:name="android.intent.category.LAUNCHER" />
+             </intent-filter>
+         </activity>
+-        <!-- MineLauncher PoC: segundo ícone que abre direto o 1.21.1 -->
++        <!-- MineLauncher PoC: só pelo adb (testes) -->
+         <activity
+             android:name=".PocActivity"
+             android:label="MineLauncher PoC"
+-            android:exported="true">
+-            <intent-filter>
+-                <action android:name="android.intent.action.MAIN" />
+-                <category android:name="android.intent.category.LAUNCHER" />
+-            </intent-filter>
+-        </activity>
++            android:exported="true" />
+         <activity
+             android:name=".LauncherActivity"
+             android:label="@string/app_short_name"
+diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/ExitActivity.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/ExitActivity.java
+index ae39f1d1a..2553f9ba6 100644
+--- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/ExitActivity.java
++++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/ExitActivity.java
+@@ -32,7 +32,11 @@ public class ExitActivity extends AppCompatActivity {
+         new AlertDialog.Builder(this)
+                 .setMessage(getString(message,code))
+                 .setPositiveButton(R.string.main_share_logs, (dialog, which) -> shareLog(this))
+-                .setOnDismissListener(dialog -> ExitActivity.this.finish())
++                .setOnDismissListener(dialog -> {
++                    // MineLauncher: depois do erro do jogo, volta para o launcher
++                    startActivity(new Intent(this, com.minelauncher.android.MainActivity.class));
++                    ExitActivity.this.finish();
++                })
+                 .show();
+     }
+ 
+diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/TestStorageActivity.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/TestStorageActivity.java
+index 9096a44b2..c0a2ba7c5 100644
+--- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/TestStorageActivity.java
++++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/TestStorageActivity.java
+@@ -66,7 +66,7 @@ public class TestStorageActivity extends Activity {
+         AsyncAssetManager.unpackComponents(this);
+         AsyncAssetManager.unpackSingleFiles(this);
+ 
+-        Intent intent =  new Intent(this, LauncherActivity.class);
++        Intent intent =  new Intent(this, com.minelauncher.android.MainActivity.class);
+         startActivity(intent);
+         finish();
+     }

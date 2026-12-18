@@ -1,6 +1,7 @@
 package com.minelauncher.launcher;
 
 import com.minelauncher.models.VersionDetail;
+import com.minelauncher.utils.FileUtils;
 import com.minelauncher.utils.PlatformUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -85,7 +86,7 @@ public class NativesExtractor {
         String expected = String.valueOf(combinedMtime) + ":" + nativeJars.size();
         if (marker.exists()) {
             try {
-                String existing = Files.readString(marker.toPath());
+                String existing = FileUtils.readString(marker.toPath());
                 if (expected.equals(existing)) {
                     LOG.debug("Natives já extraídos ({} jars, marker válido); pulando re-extração", nativeJars.size());
                     return nativesDir.getAbsolutePath();
@@ -137,7 +138,7 @@ public class NativesExtractor {
 
         // HIGH-10: escreve marker para futuros launches pularem
         try {
-            Files.writeString(marker.toPath(), expected);
+            FileUtils.writeString(marker.toPath(), expected);
         } catch (IOException e) {
             LOG.debug("Não foi possível escrever marker de natives; próximo launch vai re-extrair", e);
         }

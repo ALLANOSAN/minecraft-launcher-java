@@ -3,12 +3,12 @@ package com.minelauncher.profiles;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.minelauncher.models.LaunchProfile;
+import com.minelauncher.utils.FileUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -35,7 +35,7 @@ public class ProfileManager {
         // 1. Tentar carregar nossos perfis salvos
         if (profilesFile.exists()) {
             try {
-                String json = Files.readString(profilesFile.toPath());
+                String json = FileUtils.readString(profilesFile.toPath());
                 SavedData data = GSON.fromJson(json, SavedData.class);
                 if (data != null && data.profiles != null) {
                     profiles.clear();
@@ -75,7 +75,7 @@ public class ProfileManager {
             SavedData data = new SavedData();
             data.profiles = profiles;
             data.selectedProfile = activeProfileName;
-            Files.writeString(profilesFile.toPath(), GSON.toJson(data));
+            FileUtils.writeString(profilesFile.toPath(), GSON.toJson(data));
         } catch (IOException e) {
             LOG.error("Erro ao salvar perfis", e);
         }

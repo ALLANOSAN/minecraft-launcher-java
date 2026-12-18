@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- .rail-btn do PC: ativo = basalt com faixa sculk de 2dp à esquerda -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true">
+        <layer-list>
+            <item><shape><solid android:color="@color/ml_basalt" /></shape></item>
+            <item android:gravity="start|fill_vertical" android:width="2dp">
+                <shape><solid android:color="@color/ml_sculk" /></shape>
+            </item>
+        </layer-list>
+    </item>
+    <item android:state_pressed="true">
+        <shape>
+            <solid android:color="@color/ml_basalt_lit" />
+            <corners android:radius="10dp" />
+        </shape>
+    </item>
+    <item android:drawable="@android:color/transparent" />
+</selector>

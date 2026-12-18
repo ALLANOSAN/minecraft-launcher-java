@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mesmos tokens do launcher de PC (desktop/src/main/resources/css/dark-theme.css) -->
+    <color name="ml_obsidian">#0B0F10</color>
+    <color name="ml_deepslate">#121819</color>
+    <color name="ml_basalt">#17201F</color>
+    <color name="ml_basalt_lit">#1C2726</color>
+    <color name="ml_sunk">#070B0B</color>
+    <color name="ml_seam">#1A2424</color>
+    <color name="ml_seam_lit">#25332F</color>
+    <color name="ml_quartz">#DCE6E4</color>
+    <color name="ml_clay">#9AB0AC</color>
+    <color name="ml_gravel">#6A7E7B</color>
+    <color name="ml_ash">#44514F</color>
+    <color name="ml_sculk">#1DE0C9</color>
+    <color name="ml_sculk_dim">#14A896</color>
+    <color name="ml_torch">#F0A868</color>
+    <color name="ml_magma">#E06C5A</color>
+</resources>

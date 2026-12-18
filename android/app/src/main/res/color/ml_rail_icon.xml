@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- .rail-btn .ico: clay; ativo: sculk; pressionado: quartz -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="@color/ml_sculk" android:state_selected="true" />
+    <item android:color="@color/ml_quartz" android:state_pressed="true" />
+    <item android:color="@color/ml_clay" />
+</selector>

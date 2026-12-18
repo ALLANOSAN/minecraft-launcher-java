@@ -117,7 +117,7 @@ public class VersionManager {
         // 1. Verificar cache local primeiro
         File cached = new File(baseDir, "versions/" + versionId + "/" + versionId + ".json");
         if (cached.exists()) {
-            VersionDetail detail = gson.fromJson(Files.readString(cached.toPath()), VersionDetail.class);
+            VersionDetail detail = gson.fromJson(FileUtils.readString(cached.toPath()), VersionDetail.class);
 
             // Se tem inheritsFrom, carregar libraries da versão pai e fazer merge
             if (detail.getInheritsFrom() != null && !detail.getInheritsFrom().isEmpty()) {
@@ -178,7 +178,7 @@ public class VersionManager {
 
             String json = response.body().string();
             cached.getParentFile().mkdirs();
-            Files.writeString(cached.toPath(), json);
+            FileUtils.writeString(cached.toPath(), json);
             VersionDetail detail = gson.fromJson(json, VersionDetail.class);
             detailCache.put(versionId, detail);
             return detail;
@@ -261,7 +261,7 @@ public class VersionManager {
     public void materializeVirtualAssets(File indexFile) {
         if (indexFile == null || !indexFile.isFile()) return;
         try {
-            JsonObject root = JsonParser.parseString(Files.readString(indexFile.toPath())).getAsJsonObject();
+            JsonObject root = JsonParser.parseString(FileUtils.readString(indexFile.toPath())).getAsJsonObject();
             boolean virtual = (root.has("virtual") && root.get("virtual").getAsBoolean())
                     || (root.has("map_to_resources") && root.get("map_to_resources").getAsBoolean());
             if (!virtual) return;
@@ -290,7 +290,7 @@ public class VersionManager {
     }
 
     private void downloadAssets(File indexFile, BiConsumer<String, Double> progress) throws IOException {
-        String json = Files.readString(indexFile.toPath());
+        String json = FileUtils.readString(indexFile.toPath());
         JsonObject objects = JsonParser.parseString(json).getAsJsonObject().getAsJsonObject("objects");
 
         int total = objects.size();
@@ -677,7 +677,7 @@ public class VersionManager {
         File versionJson = new File(baseDir, "versions/" + versionId + "/" + versionId + ".json");
         if (versionJson.exists()) {
             try {
-                String json = Files.readString(versionJson.toPath());
+                String json = FileUtils.readString(versionJson.toPath());
                 JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
                 if (obj.has("inheritsFrom")) {
                     return obj.get("inheritsFrom").getAsString();
@@ -745,7 +745,7 @@ public class VersionManager {
 
     private String readInheritsFrom(File versionJson) {
         try {
-            JsonObject obj = JsonParser.parseString(Files.readString(versionJson.toPath())).getAsJsonObject();
+            JsonObject obj = JsonParser.parseString(FileUtils.readString(versionJson.toPath())).getAsJsonObject();
             return obj.has("inheritsFrom") ? obj.get("inheritsFrom").getAsString() : null;
         } catch (Exception e) {
             LOG.debug("Não foi possível ler inheritsFrom de {}", versionJson.getName());
@@ -765,7 +765,7 @@ public class VersionManager {
         if (profiles.exists()) return;
         try {
             baseDir.mkdirs();
-            Files.writeString(profiles.toPath(),
+            FileUtils.writeString(profiles.toPath(),
                     "{\"profiles\":{},\"settings\":{},\"version\":3}");
             LOG.info("launcher_profiles.json criado para o instalador do mod loader");
         } catch (IOException e) {

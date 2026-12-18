@@ -1,4 +1,27 @@
-# MineLauncher Android — prova de conceito (fase 0b)
+# MineLauncher Android
+
+App Android do MineLauncher: as telas são nossas (`android/app`) e o motor
+(JVM no Android, renderizadores, controles de toque) é o do Amethyst-Android.
+A lógica de versões, mods e contas é o `core`, o mesmo do launcher de PC
+(`android/core-gradle` o compila para o Android).
+
+## Onde fica cada coisa
+
+- `android/app/src/main`: nosso código (`com.minelauncher.android`) e recursos
+  (`res/`, todos com prefixo `ml_`). Entra no build como pasta extra do módulo
+  `app_pojavlauncher` do Amethyst, porque as telas chamam o motor.
+- `android/app/src/test`: testes JUnit 4 do nosso código (rodam sem aparelho).
+- `android/core-gradle`: compila `core/src/main/java` (Java 17) para o app.
+- `android/patches`: as mudanças no Amethyst (lista abaixo).
+- `android/vendor/amethyst`: o Amethyst no commit fixo, com os patches (não versionado).
+
+O app aceita a partir do Android 8. Nosso código usa sintaxe Java 8, porque o
+módulo do Amethyst compila com fonte 1.8. O `core` já chega compilado em Java 17.
+
+---
+
+Abaixo, o histórico da prova de conceito (fase 0b), que continua valendo para
+montar e instalar o app.
 
 Prova de que o Minecraft Java 1.21.1 roda num app Android nosso, com JVM 21 e
 MobileGlues (ou Zink). A base é o Amethyst-Android; o código dele não entra
@@ -39,10 +62,9 @@ android/scripts/preparar.sh
 adb install -r android/vendor/amethyst/app_pojavlauncher/build/outputs/apk/debug/app_pojavlauncher-debug.apk
 ```
 
-4. Abra o app uma vez pelo ícone do launcher do Amethyst. Isso cria as pastas
-   do app e a pasta de dados em `/sdcard/Android/data/com.minelauncher.android.poc`.
-   Atenção: no build debug os dois ícones (o do launcher do Amethyst e o da
-   prova) têm o mesmo nome, "MineLauncher PoC".
+4. Abra o app pelo ícone "MineLauncher" (o único). A primeira tela pede a
+   permissão de armazenamento, extrai o motor, cria a pasta de dados em
+   `/sdcard/Android/data/com.minelauncher.android.poc` e abre a nossa tela.
 5. Envie o 1.21.1 do PC para o aparelho:
 
 ```bash
@@ -50,7 +72,11 @@ android/scripts/enviar-versao.sh --listar   # só mostra o que seria copiado
 android/scripts/enviar-versao.sh            # copia (padrão: 1.21.1)
 ```
 
-6. Abra a prova (ícone da prova, ou direto pelo adb, que é a forma garantida):
+Se o `adb` enxergar o aparelho duas vezes (cabo e Wi-Fi), indique qual:
+`ANDROID_SERIAL=<serial> android/scripts/enviar-versao.sh`.
+
+6. Toque em **JOGAR**. Ao sair do jogo pelo menu, o app volta para a nossa tela.
+   A `PocActivity` da prova continua acessível pelo adb, para testes:
 
 ```bash
 adb shell am start -n com.minelauncher.android.poc/net.kdt.pojavlaunch.PocActivity
@@ -91,6 +117,15 @@ Depois de editar algo em `android/vendor/amethyst`, gere um novo patch com
 - `0001-identidade-minelauncher-poc.patch`: pacote e nome do app
 - `0002-poc-activity.patch`: `PocActivity` (conta offline, perfil 1.21.1, renderizador)
 - `0003-poc-instala-jre.patch`: a `PocActivity` instala o JRE antes de lançar
+- `0004-build-core-e-app.patch`: minSdk 26, módulo `:core-gradle`, pastas de
+  `android/app` no build, JUnit 4, sem o `gson-2.8.6.jar` local (o core usa o 2.10.1)
+- `0005-entrada-minelauncher.patch`: o ícone "MineLauncher" abre a nossa
+  `MainActivity`; a `PocActivity` sai do menu de apps; a mensagem de erro do
+  jogo volta para o launcher
+- `0006-jogar-e-volta-ao-launcher.patch`: a `PocActivity` usa o
+  `LancadorDoJogo`; a saída normal do jogo (código 0) também passa pela
+  `ExitActivity`, que reabre o launcher (o motor encerra o processo do
+  launcher quando o jogo abre)
 
 ## Licença
 
