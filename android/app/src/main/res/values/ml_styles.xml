@@ -10,4 +10,37 @@
         <item name="android:textColorPrimary">@color/ml_quartz</item>
         <item name="android:textColorSecondary">@color/ml_clay</item>
     </style>
+
+    <!-- Rótulo de seção do PC (MEMÓRIA, JAVA...): mono, gravel, espaçado -->
+    <style name="ML.Secao" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">24dp</item>
+        <item name="android:layout_marginBottom">8dp</item>
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:letterSpacing">0.08</item>
+        <item name="android:textColor">@color/ml_gravel</item>
+        <item name="android:textSize">11sp</item>
+    </style>
+
+    <style name="ML.Rotulo" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/ml_clay</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+
+    <!-- .field-numeric do PC -->
+    <style name="ML.CampoNumero" parent="">
+        <item name="android:layout_width">96dp</item>
+        <item name="android:layout_height">40dp</item>
+        <item name="android:layout_marginStart">8dp</item>
+        <item name="android:background">@drawable/ml_campo_bg</item>
+        <item name="android:inputType">number</item>
+        <item name="android:maxLength">5</item>
+        <item name="android:textColor">@color/ml_quartz</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:imeOptions">actionDone</item>
+    </style>
 </resources>

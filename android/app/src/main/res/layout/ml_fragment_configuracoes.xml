@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- settingsPane do PC: MEMÓRIA, JAVA, PREFERÊNCIAS -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="28dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/ml_tela_configuracoes"
+            android:textColor="@color/ml_quartz"
+            android:textSize="@dimen/ml_titulo"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/ml_sub_configuracoes"
+            android:textColor="@color/ml_clay"
+            android:textSize="@dimen/ml_subtitulo" />
+
+        <!-- MEMÓRIA -->
+        <TextView
+            style="@style/ML.Secao"
+            android:text="@string/ml_secao_memoria" />
+
+        <LinearLayout
+            android:id="@+id/ml_cfg_memoria"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                style="@style/ML.Rotulo"
+                android:text="@string/ml_minimo" />
+
+            <EditText
+                android:id="@+id/ml_cfg_min"
+                style="@style/ML.CampoNumero"
+                android:importantForAutofill="no" />
+
+            <TextView
+                style="@style/ML.Rotulo"
+                android:layout_marginStart="6dp"
+                android:text="@string/ml_mb" />
+
+            <TextView
+                style="@style/ML.Rotulo"
+                android:layout_marginStart="24dp"
+                android:text="@string/ml_maximo" />
+
+            <EditText
+                android:id="@+id/ml_cfg_max"
+                style="@style/ML.CampoNumero"
+                android:importantForAutofill="no" />
+
+            <TextView
+                style="@style/ML.Rotulo"
+                android:layout_marginStart="6dp"
+                android:text="@string/ml_mb" />
+
+            <Button
+                android:id="@+id/ml_cfg_salvar"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_marginStart="16dp"
+                android:text="@string/ml_salvar"
+                android:textColor="@color/ml_sculk" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/ml_cfg_memoria_info"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textColor="@color/ml_gravel"
+            android:textSize="12sp" />
+
+        <!-- JAVA -->
+        <TextView
+            style="@style/ML.Secao"
+            android:text="@string/ml_secao_java" />
+
+        <TextView
+            android:id="@+id/ml_cfg_java"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/ml_quartz"
+            android:textSize="14sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/ml_java_dica"
+            android:textColor="@color/ml_gravel"
+            android:textSize="12sp" />
+
+        <!-- PREFERÊNCIAS -->
+        <TextView
+            style="@style/ML.Secao"
+            android:text="@string/ml_secao_preferencias" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/ml_cfg_snapshots"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/ml_mostrar_snapshots"
+            android:textColor="@color/ml_quartz"
+            android:textSize="14sp" />
+    </LinearLayout>
+</ScrollView>

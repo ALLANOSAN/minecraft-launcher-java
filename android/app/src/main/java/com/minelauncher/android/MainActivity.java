@@ -199,6 +199,7 @@ public class MainActivity extends AppCompatActivity {
         switch (tela) {
             case INICIO: return new com.minelauncher.android.inicio.InicioFragment();
             case VERSOES: return new com.minelauncher.android.versoes.VersoesFragment();
+            case CONFIGURACOES: return new com.minelauncher.android.configuracoes.ConfiguracoesFragment();
             default: return PaginaFragment.de(tela);
         }
     }

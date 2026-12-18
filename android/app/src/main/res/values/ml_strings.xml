@@ -57,4 +57,19 @@
     <string name="ml_java_n">Java %1$d</string>
     <string name="ml_traco">—</string>
     <string name="ml_sem_perfil_dica">Instale uma versão em Versões ou crie um perfil.</string>
+
+    <!-- Configurações (settingsPane do PC) -->
+    <string name="ml_secao_memoria">MEMÓRIA</string>
+    <string name="ml_secao_java">JAVA</string>
+    <string name="ml_secao_preferencias">PREFERÊNCIAS</string>
+    <string name="ml_minimo">Mínimo</string>
+    <string name="ml_maximo">Máximo</string>
+    <string name="ml_mb">MB</string>
+    <string name="ml_salvar">Salvar</string>
+    <string name="ml_salvo">Memória salva: %1$d–%2$d MB</string>
+    <string name="ml_limite_aparelho">Limite deste aparelho: %1$d MB (metade da RAM)</string>
+    <string name="ml_java_auto">Automático: Java %1$d para o Minecraft %2$s</string>
+    <string name="ml_java_dica">Vazio = o launcher escolhe pela versão do jogo e pelos mods instalados.</string>
+    <string name="ml_mostrar_snapshots">Mostrar snapshots na lista de versões</string>
+    <string name="ml_crie_perfil_memoria">Crie um perfil para ajustar a memória.</string>
 </resources>
