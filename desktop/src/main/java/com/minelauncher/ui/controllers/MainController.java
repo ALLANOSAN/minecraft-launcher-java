@@ -1382,7 +1382,7 @@ public class MainController implements Initializable {
         urlLink.getStyleClass().add("device-code-link");
         urlLink.setOnAction(e -> {
             try {
-                java.awt.Desktop.getDesktop().browse(new java.net.URI(dcr.verification_uri()));
+                com.minelauncher.ui.utils.DesktopUtil.browse(dcr.verification_uri());
             } catch (Exception ex) {
                 LOG.error("Erro ao abrir navegador", ex);
             }
