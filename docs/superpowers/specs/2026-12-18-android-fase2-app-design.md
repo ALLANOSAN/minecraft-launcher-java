@@ -56,7 +56,7 @@ Mine2/
 └── android/
     ├── app/src/main/          # NOSSO código: java/, res/ (telas, tema, ícones)
     ├── core-gradle/build.gradle   # java-library que compila ../../core/src/main/java
-    ├── patches/0004-...patch  # liga app/ e core-gradle/ ao build do Amethyst
+    ├── patches/0004..0006     # ligam app/ e core-gradle/ ao build do Amethyst
     └── vendor/amethyst/       # motor (não versionado; preparar.sh clona e aplica patches)
 ```
 
@@ -67,7 +67,7 @@ aplicativo. Então `android/app/src/main/java` e `res` entram como pastas
 extras de código do `app_pojavlauncher` (`sourceSets`). O código continua
 inteiro no nosso repositório, e o patch no Amethyst fica pequeno.
 
-**O patch 0004 faz:**
+**Os patches 0004 a 0006 fazem:**
 
 - `settings.gradle`: inclui `:core-gradle` apontando para `android/core-gradle`.
 - `build.gradle` raiz: tira `core-gradle` da regra que copia jars para os assets.
@@ -130,7 +130,7 @@ Gson 2.10.1 e slf4j-api 2.0.11, as mesmas versões do `core/pom.xml`.
   `ExitActivity` com código diferente de 0) e o Android volta para a nossa
   tela. Finalizar a Activity faria o app sumir ao sair do jogo, sem ganho.
 - Saída com erro: a `ExitActivity` do motor limpa a pilha
-  (`FLAG_ACTIVITY_CLEAR_TASK`) e mostra o código. O patch 0004 faz o
+  (`FLAG_ACTIVITY_CLEAR_TASK`) e mostra o código. O patch faz o
   `onDismiss` dela abrir a nossa `MainActivity`.
 - Nada de bibliotecas pesadas na interface: só AndroidX que o Amethyst já traz.
 - Trabalho de rede e disco fora da thread de UI.
@@ -151,11 +151,14 @@ fases 3 a 5. A Aparência, com o visualizador 3D, fica por último.
 
 ## Compatibilidade do `core` com o Android 8
 
-- **Barreira automática:** o lint do Android com `checkDependencies` no
-  `app_pojavlauncher` aponta chamadas `NewApi` (acima da API 26) também no
-  `core-gradle`. O build da 2a falha se houver alguma. Se o lint não analisar
-  o `java-library`, a alternativa é um teste no próprio `core`, no estilo do
-  `ImportsProibidosTest`, com a lista das chamadas proibidas.
+- **Barreira automática:** o teste `ApisAndroid8Test`, no próprio `core`, no
+  estilo do `ImportsProibidosTest`, falha se aparecer `Files.readString`,
+  `Files.writeString` ou `transferTo`. São as únicas APIs Java 9+ do `core`
+  que o Android 8 não tem e que o compilador do Android não adapta
+  (`isBlank`, `List.of` e afins ele adapta). Roda no `mvn verify`, então vale
+  também para o PC.
+- **Conferência extra:** o lint do Android, com `checkDependencies`, conta
+  `NewApi` no `core`; o resultado esperado é 0.
 - As trocas no `core` (ex.: `Files.readString` → leitura por
   `Files.readAllBytes` + `new String(..., UTF_8)`) não mudam o comportamento.
   Os 164 testes do Maven continuam passando.
