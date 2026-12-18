@@ -24,7 +24,7 @@ public class LauncherModule extends AbstractModule {
         bind(CoreConfig.class).toInstance(coreConfig);
         bind(VersionManager.class).toInstance(new VersionManager(SettingsManager.getInstance().getBaseDir(), coreConfig));
         bind(ProfileManager.class).toInstance(new ProfileManager(SettingsManager.getInstance().getBaseDir()));
-        bind(ModManager.class).toInstance(new ModManager(SettingsManager.getInstance().getBaseDir()));
+        bind(ModManager.class).toInstance(new ModManager(SettingsManager.getInstance().getBaseDir(), coreConfig));
         // ponytail: GameLauncher moved to @Provides below so it reuses the injected VersionManager
         // (was creating a second VersionManager via new)
         
