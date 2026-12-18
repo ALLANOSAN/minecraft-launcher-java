@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -33,6 +34,27 @@ class MicrosoftAuthTest {
                     .body(ResponseBody.create(json, MediaType.get("application/json")))
                     .build();
         }).build();
+    }
+
+    /** Responde pela URL completa do pedido, como se fossem os servidores reais. */
+    private OkHttpClient respondendoPorUrl(Map<String, String> respostas) {
+        return new OkHttpClient.Builder().addInterceptor(chain -> {
+            pedidos.add(chain.request());
+            String url = chain.request().url().toString();
+            String json = respostas.get(url);
+            return new Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(json != null ? 200 : 404)
+                    .message("teste")
+                    .body(ResponseBody.create(json != null ? json : "{}", MediaType.get("application/json")))
+                    .build();
+        }).build();
+    }
+
+    private Request pedidoPara(String url) {
+        return pedidos.stream().filter(r -> r.url().toString().equals(url)).findFirst()
+                .orElseThrow(() -> new AssertionError("Nenhum pedido para " + url + "; houve: " + pedidos));
     }
 
     private static GameProfile perfilComRefresh() {
@@ -58,11 +80,46 @@ class MicrosoftAuthTest {
         assertEquals("a2", p.getAccessToken());
         assertEquals("r2", p.getRefreshToken());
         Request pedido = pedidos.get(0);
-        assertEquals("https://login.microsoftonline.com/consumers/oauth2/v2.0/token", pedido.url().toString());
+        assertEquals("https://login.live.com/oauth20_token.srf", pedido.url().toString());
         assertEquals("POST", pedido.method());
         assertTrue(pedido.body().contentType().toString().startsWith("application/x-www-form-urlencoded"));
         assertTrue(corpoDe(pedido).contains("grant_type=refresh_token"));
         assertTrue(corpoDe(pedido).contains("refresh_token=r1"));
+        assertTrue(corpoDe(pedido).contains("scope=service%3A%3Auser.auth.xboxlive.com%3A%3AMBI_SSL"));
+    }
+
+    @Test
+    void loginUsaOLoginLiveEOTicketDeTitulo() throws Exception {
+        // O ID do launcher oficial é um app do login.live.com; no
+        // login.microsoftonline.com ele dá AADSTS700016.
+        MicrosoftAuth auth = new MicrosoftAuth(respondendoPorUrl(Map.of(
+                "https://login.live.com/oauth20_connect.srf",
+                "{\"user_code\":\"ABCD\",\"verification_uri\":\"https://www.microsoft.com/link\","
+                        + "\"device_code\":\"dc1\",\"interval\":0,\"expires_in\":60}",
+                "https://login.live.com/oauth20_token.srf",
+                "{\"access_token\":\"ms1\",\"refresh_token\":\"r1\",\"expires_in\":3600}",
+                "https://user.auth.xboxlive.com/user/authenticate",
+                "{\"Token\":\"xbl1\",\"DisplayClaims\":{\"xui\":[{\"uhs\":\"uhs1\"}]}}",
+                "https://xsts.auth.xboxlive.com/xsts/authorize",
+                "{\"Token\":\"xsts1\"}",
+                "https://api.minecraftservices.com/authentication/login_with_xbox",
+                "{\"access_token\":\"mc1\"}",
+                "https://api.minecraftservices.com/minecraft/profile",
+                "{\"name\":\"Steve\",\"id\":\"0123456789abcdef0123456789abcdef\"}")));
+
+        GameProfile p = auth.login(codigo -> { }).get();
+
+        assertEquals("Steve", p.getName());
+        assertEquals("mc1", p.getAccessToken());
+        String pedidoCodigo = corpoDe(pedidoPara("https://login.live.com/oauth20_connect.srf"));
+        assertTrue(pedidoCodigo.contains("client_id=00000000402b5328"));
+        assertTrue(pedidoCodigo.contains("response_type=device_code"));
+        assertTrue(pedidoCodigo.contains("scope=service%3A%3Auser.auth.xboxlive.com%3A%3AMBI_SSL"));
+        String pedidoToken = corpoDe(pedidoPara("https://login.live.com/oauth20_token.srf"));
+        assertTrue(pedidoToken.contains("grant_type=device_code"));
+        assertTrue(pedidoToken.contains("device_code=dc1"));
+        assertTrue(corpoDe(pedidoPara("https://user.auth.xboxlive.com/user/authenticate"))
+                .contains("\"RpsTicket\":\"t=ms1\""));
     }
 
     @Test

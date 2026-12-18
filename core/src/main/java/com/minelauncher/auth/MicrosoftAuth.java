@@ -30,7 +30,12 @@ public class MicrosoftAuth {
 
     private static final Logger LOG = LoggerFactory.getLogger(MicrosoftAuth.class);
     private static final String CLIENT_ID = "00000000402b5328"; // App ID do Minecraft Launcher oficial
-    private static final String SCOPE = "service::user.auth::SSI offline_access";
+    // O ID acima é um app do login.live.com (conta Microsoft pessoal). No
+    // login.microsoftonline.com ele não existe e a Microsoft responde
+    // AADSTS700016. Escopo de título: o token vai para a Xbox Live como "t=".
+    private static final String SCOPE = "service::user.auth.xboxlive.com::MBI_SSL";
+    private static final String DEVICE_CODE_URL = "https://login.live.com/oauth20_connect.srf";
+    private static final String TOKEN_URL = "https://login.live.com/oauth20_token.srf";
 
     private static final MediaType FORM = MediaType.get("application/x-www-form-urlencoded");
     private static final MediaType JSON = MediaType.get("application/json");
@@ -156,9 +161,10 @@ public class MicrosoftAuth {
 
         String body = "grant_type=refresh_token" +
                 "&client_id=" + CLIENT_ID +
+                "&scope=" + URLEncoder.encode(SCOPE, StandardCharsets.UTF_8) +
                 "&refresh_token=" + URLEncoder.encode(profile.getRefreshToken(), StandardCharsets.UTF_8);
 
-        Resposta response = enviar(postForm("https://login.microsoftonline.com/consumers/oauth2/v2.0/token", body));
+        Resposta response = enviar(postForm(TOKEN_URL, body));
         JsonObject json;
         try {
             json = JsonParser.parseString(response.corpo()).getAsJsonObject();
@@ -196,9 +202,11 @@ public class MicrosoftAuth {
     private record TokenResponse(String accessToken, String refreshToken, long expiresInMs) {}
 
     private DeviceCodeResponse requestDeviceCode() throws IOException, InterruptedException {
-        String body = "client_id=" + CLIENT_ID + "&scope=" + SCOPE;
+        String body = "client_id=" + CLIENT_ID +
+                "&scope=" + URLEncoder.encode(SCOPE, StandardCharsets.UTF_8) +
+                "&response_type=device_code";
 
-        Resposta response = enviar(postForm("https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode", body));
+        Resposta response = enviar(postForm(DEVICE_CODE_URL, body));
         if (response.status() != 200) {
             throw new IOException("Erro ao pedir device code (HTTP " + response.status() + "): " + response.corpo());
         }
@@ -214,16 +222,16 @@ public class MicrosoftAuth {
     }
 
     private TokenResponse pollForMicrosoftToken(DeviceCodeResponse dcr) throws IOException, InterruptedException {
-        String body = "grant_type=urn:ietf:params:oauth:grant-type:device_code" +
+        String body = "grant_type=device_code" +
                 "&client_id=" + CLIENT_ID +
-                "&device_code=" + dcr.device_code();
+                "&device_code=" + URLEncoder.encode(dcr.device_code(), StandardCharsets.UTF_8);
 
         long start = System.currentTimeMillis();
         long expiry = start + (dcr.expires_in() * 1000L);
         int currentInterval = dcr.interval();
 
         while (System.currentTimeMillis() < expiry) {
-            Resposta response = enviar(postForm("https://login.microsoftonline.com/consumers/oauth2/v2.0/token", body));
+            Resposta response = enviar(postForm(TOKEN_URL, body));
             JsonObject json;
             try {
                 json = JsonParser.parseString(response.corpo()).getAsJsonObject();
@@ -269,7 +277,7 @@ public class MicrosoftAuth {
         JsonObject properties = new JsonObject();
         properties.addProperty("AuthMethod", "RPS");
         properties.addProperty("SiteName", "user.auth.xboxlive.com");
-        properties.addProperty("RpsTicket", "d=" + msAccessToken);
+        properties.addProperty("RpsTicket", "t=" + msAccessToken);
 
         JsonObject body = new JsonObject();
         body.add("Properties", properties);
