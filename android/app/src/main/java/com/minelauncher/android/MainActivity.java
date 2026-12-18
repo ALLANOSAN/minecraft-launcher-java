@@ -1,16 +1,22 @@
 package com.minelauncher.android;
 
 import android.os.Bundle;
+import android.util.Log;
+import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.Space;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
+import com.minelauncher.android.motor.LancadorDoJogo;
+
 import net.kdt.pojavlaunch.R;
+import net.kdt.pojavlaunch.lifecycle.ContextExecutor;
 
 import java.util.EnumMap;
 import java.util.Map;
@@ -19,6 +25,9 @@ import java.util.Map;
 public class MainActivity extends AppCompatActivity {
 
     private static final String ESTADO_TELA = "tela";
+    // Até a 2b ligar os perfis do core, o JOGAR abre a versão da prova de conceito.
+    private static final String VERSAO = "1.21.1";
+    private static final String CONTA = "Dev";
 
     private final Map<Tela, ImageButton> botoes = new EnumMap<>(Tela.class);
     private Tela atual;
@@ -29,11 +38,42 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.ml_activity_main);
         telaCheia();
         montarBarraLateral();
+        Button jogar = findViewById(R.id.ml_jogar);
+        jogar.setOnClickListener(v -> {
+            // Evita lançar duas vezes com toque duplo
+            jogar.setEnabled(false);
+            LancadorDoJogo.lancar(this, VERSAO, CONTA, LancadorDoJogo.RENDERER_PADRAO, this::avisar);
+        });
         // O FragmentManager recria o fragment sozinho depois de girar a tela;
         // aqui só restauramos qual item fica marcado.
         Tela inicial = Tela.restaurar(savedInstanceState == null ? null
                 : savedInstanceState.getString(ESTADO_TELA));
         mostrar(inicial, savedInstanceState == null);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // O listener de fim de download do motor abre o jogo por esta Activity
+        ContextExecutor.setActivity(this);
+        findViewById(R.id.ml_jogar).setEnabled(true);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        ContextExecutor.clearActivity();
+    }
+
+    /** Mensagens do lançamento; em caso de falha, libera o JOGAR de novo. */
+    private void avisar(String texto) {
+        Log.i("MineLauncher", texto);
+        runOnUiThread(() -> {
+            Toast.makeText(this, texto, Toast.LENGTH_LONG).show();
+            if (!texto.startsWith("Iniciando")) {
+                findViewById(R.id.ml_jogar).setEnabled(true);
+            }
+        });
     }
 
     @Override

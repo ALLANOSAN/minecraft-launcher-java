@@ -122,17 +122,17 @@ Gson 2.10.1 e slf4j-api 2.0.11, as mesmas versões do `core/pom.xml`.
 
 ## Desempenho do launcher
 
-- O motor já roda o jogo num **processo separado**: a `MainActivity` do
-  Amethyst é `android:process=":game"`, e o app é `":launcher"`. Durante o jogo,
-  a nossa Activity fica parada noutro processo, sem desenhar. Se faltar
-  memória, o Android encerra esse processo parado sozinho.
-- Por isso a nossa Activity **não** é finalizada ao JOGAR. Saída normal do
-  jogo (código 0): o processo `:game` morre (`stdio_is.c` só chama a
-  `ExitActivity` com código diferente de 0) e o Android volta para a nossa
-  tela. Finalizar a Activity faria o app sumir ao sair do jogo, sem ganho.
-- Saída com erro: a `ExitActivity` do motor limpa a pilha
-  (`FLAG_ACTIVITY_CLEAR_TASK`) e mostra o código. O patch faz o
-  `onDismiss` dela abrir a nossa `MainActivity`.
+- O motor roda o jogo num **processo separado** (`MainActivity` do Amethyst em
+  `android:process=":game"`; o app é `":launcher"`). Quando o jogo abre, o
+  `ContextAwareDoneListener` **encerra o processo do launcher**
+  (`killProcess`). Durante o jogo só existe o processo do jogo; isso fica como
+  está, por ser o melhor para o desempenho.
+- Por isso, ao sair do jogo, não há tela para onde voltar. O patch 0006 faz
+  a armadilha de saída do motor (`stdio_is.c`) chamar a `ExitActivity`
+  **também com código 0**. Com código 0, ela só reabre a nossa `MainActivity`;
+  com código diferente de 0, mostra o erro e, ao fechar, reabre a
+  `MainActivity`. O caminho em que a JVM termina sem `System.exit`
+  (`JREUtils`) faz o mesmo.
 - Nada de bibliotecas pesadas na interface: só AndroidX que o Amethyst já traz.
 - Trabalho de rede e disco fora da thread de UI.
 - O ajuste de JVM e renderizador vem da pesquisa de desempenho e entra nas
