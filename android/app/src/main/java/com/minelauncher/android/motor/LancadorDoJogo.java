@@ -2,6 +2,10 @@ package com.minelauncher.android.motor;
 
 import android.app.Activity;
 
+import com.minelauncher.android.Nucleo;
+import com.minelauncher.models.LaunchProfile;
+import com.minelauncher.utils.ProfilePaths;
+
 import net.kdt.pojavlaunch.JMinecraftVersionList;
 import net.kdt.pojavlaunch.NewJREUtil;
 import net.kdt.pojavlaunch.PojavProfile;
@@ -28,6 +32,8 @@ public final class LancadorDoJogo {
     /** Chave fixa em formato UUID: o Amethyst troca chaves que não são UUID ao carregar. */
     private static final String CHAVE_PERFIL = "6d696e65-6c61-756e-6368-6572706f6301";
     public static final String RENDERER_PADRAO = "opengles_mobileglues";
+    /** Memória mínima do Java; o motor (patch 0007) lê no processo ":game". */
+    public static final String PREF_RAM_MINIMA = "ml_ram_minima";
 
     public interface Status {
         void mostrar(String texto);
@@ -35,16 +41,23 @@ public final class LancadorDoJogo {
 
     private LancadorDoJogo() {}
 
-    public static void lancar(Activity activity, String versao, String conta, String renderer, Status status) {
+    public static void lancar(Activity activity, LaunchProfile perfil, String conta, String renderer, Status status) {
+        String versao = perfil.getGameVersion();
         File json = new File(Tools.DIR_HOME_VERSION + "/" + versao + "/" + versao + ".json");
         if (!json.isFile()) {
-            status.mostrar("Minecraft " + versao + " não está no aparelho.\n"
-                    + "Rode no PC: android/scripts/enviar-versao.sh");
+            status.mostrar("Minecraft " + versao + " não está instalado. Instale na tela Versões.");
             return;
         }
+        // O jogo roda no processo ":game", que lê a memória das preferências
+        // do motor; commit() síncrono para valer já neste lançamento.
+        LauncherPreferences.DEFAULT_PREF.edit()
+                .putInt("allocation", perfil.getMaxRam())
+                .putInt(PREF_RAM_MINIMA, perfil.getMinRam())
+                .commit();
+        LauncherPreferences.PREF_RAM_ALLOCATION = perfil.getMaxRam();
         try {
             prepararConta(activity, versao, conta);
-            prepararPerfil(versao, renderer);
+            prepararPerfil(perfil, renderer);
         } catch (Exception e) {
             status.mostrar("Falha ao preparar conta/perfil: " + e);
             return;
@@ -63,6 +76,9 @@ public final class LancadorDoJogo {
                 status.mostrar("Falha ao preparar o Java: " + e);
                 return;
             }
+            // Última sessão, como o PC registra
+            perfil.setLastUsed(java.time.Instant.now().toString());
+            Nucleo.get().perfis().save();
             activity.runOnUiThread(() -> new MinecraftDownloader().start(activity, null, versao,
                     new ContextAwareDoneListener(activity, versao)));
         }, "ml-jre").start();
@@ -80,13 +96,17 @@ public final class LancadorDoJogo {
         PojavProfile.setCurrentProfile(activity, nome);
     }
 
-    private static void prepararPerfil(String versao, String renderer) {
+    private static void prepararPerfil(LaunchProfile perfil, String renderer) {
         LauncherProfiles.load();
-        MinecraftProfile perfil = new MinecraftProfile();
-        perfil.name = "MineLauncher " + versao;
-        perfil.lastVersionId = versao;
-        perfil.pojavRendererName = renderer;
-        LauncherProfiles.mainProfileJson.profiles.put(CHAVE_PERFIL, perfil);
+        // Pasta do perfil (profiles/<nome>, como no PC), no formato que o motor lê
+        File pasta = ProfilePaths.gameDir(new File(Tools.DIR_GAME_NEW), perfil);
+        pasta.mkdirs();
+        MinecraftProfile mp = new MinecraftProfile();
+        mp.name = "MineLauncher " + perfil.getName();
+        mp.lastVersionId = perfil.getGameVersion();
+        mp.gameDir = CaminhoDoMotor.relativo(new File(Tools.DIR_GAME_HOME), pasta);
+        mp.pojavRendererName = renderer;
+        LauncherProfiles.mainProfileJson.profiles.put(CHAVE_PERFIL, mp);
         LauncherProfiles.write();
         LauncherPreferences.DEFAULT_PREF.edit()
                 .putString(LauncherPreferences.PREF_KEY_CURRENT_PROFILE, CHAVE_PERFIL)

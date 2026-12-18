@@ -119,14 +119,14 @@
                 android:textColor="@color/ml_gravel"
                 android:textSize="11sp" />
 
-            <TextView
-                android:id="@+id/ml_perfil_nome"
-                android:layout_width="wrap_content"
+            <!-- profileCombo do PC -->
+            <Spinner
+                android:id="@+id/ml_perfil"
+                android:layout_width="248dp"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="1.21.1"
-                android:textColor="@color/ml_quartz"
-                android:textSize="15sp" />
+                android:background="@drawable/ml_campo_bg"
+                android:popupBackground="@color/ml_basalt" />
         </LinearLayout>
 
         <Button

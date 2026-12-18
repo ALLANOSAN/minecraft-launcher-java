@@ -2,10 +2,14 @@ package com.minelauncher.android;
 
 import android.os.Bundle;
 import android.util.Log;
+import android.view.View;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.Space;
+import android.widget.Spinner;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -14,23 +18,30 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.minelauncher.android.motor.LancadorDoJogo;
+import com.minelauncher.models.LaunchProfile;
+import com.minelauncher.profiles.ProfileManager;
 
 import net.kdt.pojavlaunch.R;
 import net.kdt.pojavlaunch.lifecycle.ContextExecutor;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 
 /** Tela principal: mesma estrutura do launcher de PC (topo, barra lateral, conteúdo, barra de jogar). */
 public class MainActivity extends AppCompatActivity {
 
     private static final String ESTADO_TELA = "tela";
-    // Até a 2b ligar os perfis do core, o JOGAR abre a versão da prova de conceito.
-    private static final String VERSAO = "1.21.1";
+    // A conta entra na 2c; até lá, offline com este nome.
     private static final String CONTA = "Dev";
 
     private final Map<Tela, ImageButton> botoes = new EnumMap<>(Tela.class);
     private Tela atual;
+    private Spinner seletorDePerfil;
+    private Button jogar;
+    /** Evita que preencher o seletor dispare a troca de perfil ativo. */
+    private boolean preenchendoPerfis;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -38,11 +49,14 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.ml_activity_main);
         telaCheia();
         montarBarraLateral();
-        Button jogar = findViewById(R.id.ml_jogar);
+        montarSeletorDePerfil();
+        jogar = findViewById(R.id.ml_jogar);
         jogar.setOnClickListener(v -> {
+            LaunchProfile perfil = Nucleo.get().perfis().getActiveProfile();
+            if (perfil == null) return;
             // Evita lançar duas vezes com toque duplo
             jogar.setEnabled(false);
-            LancadorDoJogo.lancar(this, VERSAO, CONTA, LancadorDoJogo.RENDERER_PADRAO, this::avisar);
+            LancadorDoJogo.lancar(this, perfil, CONTA, LancadorDoJogo.RENDERER_PADRAO, this::avisar);
         });
         // O FragmentManager recria o fragment sozinho depois de girar a tela;
         // aqui só restauramos qual item fica marcado.
@@ -56,7 +70,7 @@ public class MainActivity extends AppCompatActivity {
         super.onResume();
         // O listener de fim de download do motor abre o jogo por esta Activity
         ContextExecutor.setActivity(this);
-        findViewById(R.id.ml_jogar).setEnabled(true);
+        atualizarPerfis();
     }
 
     @Override
@@ -71,7 +85,7 @@ public class MainActivity extends AppCompatActivity {
         runOnUiThread(() -> {
             Toast.makeText(this, texto, Toast.LENGTH_LONG).show();
             if (!texto.startsWith("Iniciando")) {
-                findViewById(R.id.ml_jogar).setEnabled(true);
+                jogar.setEnabled(Nucleo.get().perfis().getActiveProfile() != null);
             }
         });
     }
@@ -92,6 +106,54 @@ public class MainActivity extends AppCompatActivity {
                 WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
         barras.hide(WindowInsetsCompat.Type.systemBars());
         barras.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+    }
+
+    private void montarSeletorDePerfil() {
+        seletorDePerfil = findViewById(R.id.ml_perfil);
+        seletorDePerfil.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> pai, View v, int posicao, long id) {
+                if (preenchendoPerfis) return;
+                ProfileManager perfis = Nucleo.get().perfis();
+                if (posicao < perfis.getProfiles().size()) {
+                    perfis.setActiveProfile(perfis.getProfiles().get(posicao).getName());
+                    avisarTelaAtual();
+                }
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> pai) { }
+        });
+    }
+
+    /** Recarrega o seletor de perfil (depois de instalar versão, criar perfil ou voltar do jogo). */
+    public void atualizarPerfis() {
+        ProfileManager perfis = Nucleo.get().perfis();
+        List<String> nomes = new ArrayList<>();
+        for (LaunchProfile p : perfis.getProfiles()) nomes.add(p.getName());
+        boolean vazio = nomes.isEmpty();
+        if (vazio) nomes.add(getString(R.string.ml_nenhum_perfil));
+        ArrayAdapter<String> adaptador = new ArrayAdapter<>(this, R.layout.ml_item_perfil, nomes);
+        adaptador.setDropDownViewResource(R.layout.ml_item_perfil_lista);
+        preenchendoPerfis = true;
+        seletorDePerfil.setAdapter(adaptador);
+        LaunchProfile ativo = perfis.getActiveProfile();
+        if (ativo != null) seletorDePerfil.setSelection(Math.max(0, nomes.indexOf(ativo.getName())), false);
+        seletorDePerfil.post(() -> preenchendoPerfis = false);
+        seletorDePerfil.setEnabled(!vazio);
+        jogar.setEnabled(!vazio);
+        avisarTelaAtual();
+    }
+
+    /** As telas que mostram o perfil ativo se atualizam por aqui. */
+    private void avisarTelaAtual() {
+        androidx.fragment.app.Fragment f = getSupportFragmentManager().findFragmentById(R.id.ml_conteudo);
+        if (f instanceof PerfilAtivoMudou) ((PerfilAtivoMudou) f).perfilAtivoMudou();
+    }
+
+    /** Implementada pelas telas que dependem do perfil ativo (Início, Configurações). */
+    public interface PerfilAtivoMudou {
+        void perfilAtivoMudou();
     }
 
     private void montarBarraLateral() {

@@ -6,6 +6,7 @@
     <string name="ml_conta">Conta</string>
     <string name="ml_perfil_ativo">PERFIL ATIVO</string>
     <string name="ml_jogar">JOGAR</string>
+    <string name="ml_nenhum_perfil">Nenhum perfil</string>
 
     <string name="ml_tela_inicio">Início</string>
     <string name="ml_tela_versoes">Versões</string>
