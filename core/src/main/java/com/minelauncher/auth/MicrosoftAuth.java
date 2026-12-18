@@ -282,7 +282,7 @@ public class MicrosoftAuth {
         JsonObject body = new JsonObject();
         body.add("Properties", properties);
         body.addProperty("RelyingParty", "http://auth.xboxlive.com");
-        body.addProperty("Authenticate", "JWT");
+        body.addProperty("TokenType", "JWT");
 
         Resposta response = enviar(postJson("https://user.auth.xboxlive.com/user/authenticate", body.toString()));
         if (response.status() != 200) {
@@ -322,7 +322,7 @@ public class MicrosoftAuth {
         JsonObject body = new JsonObject();
         body.add("Properties", properties);
         body.addProperty("RelyingParty", "rp://api.minecraftservices.com/");
-        body.addProperty("Authenticate", "JWT");
+        body.addProperty("TokenType", "JWT");
 
         Resposta response = enviar(postJson("https://xsts.auth.xboxlive.com/xsts/authorize", body.toString()));
         if (response.status() != 200) {

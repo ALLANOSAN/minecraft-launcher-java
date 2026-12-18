@@ -118,8 +118,12 @@ class MicrosoftAuthTest {
         String pedidoToken = corpoDe(pedidoPara("https://login.live.com/oauth20_token.srf"));
         assertTrue(pedidoToken.contains("grant_type=device_code"));
         assertTrue(pedidoToken.contains("device_code=dc1"));
-        assertTrue(corpoDe(pedidoPara("https://user.auth.xboxlive.com/user/authenticate"))
-                .contains("\"RpsTicket\":\"t=ms1\""));
+        String pedidoXbl = corpoDe(pedidoPara("https://user.auth.xboxlive.com/user/authenticate"));
+        assertTrue(pedidoXbl.contains("\"RpsTicket\":\"t=ms1\""));
+        // Com "Authenticate" no lugar de "TokenType" a Xbox Live responde 400 sem corpo.
+        assertTrue(pedidoXbl.contains("\"TokenType\":\"JWT\""), pedidoXbl);
+        String pedidoXsts = corpoDe(pedidoPara("https://xsts.auth.xboxlive.com/xsts/authorize"));
+        assertTrue(pedidoXsts.contains("\"TokenType\":\"JWT\""), pedidoXsts);
     }
 
     @Test
