@@ -185,8 +185,20 @@ public class MainActivity extends AppCompatActivity {
         }
         if (trocarFragment) {
             getSupportFragmentManager().beginTransaction()
-                    .replace(R.id.ml_conteudo, PaginaFragment.de(tela))
+                    .replace(R.id.ml_conteudo, fragmentDe(tela))
                     .commit();
+        }
+    }
+
+    /** Abre uma tela pela barra lateral (usado também pelos diálogos). */
+    public void irPara(Tela tela) {
+        mostrar(tela, true);
+    }
+
+    private static androidx.fragment.app.Fragment fragmentDe(Tela tela) {
+        switch (tela) {
+            case VERSOES: return new com.minelauncher.android.versoes.VersoesFragment();
+            default: return PaginaFragment.de(tela);
         }
     }
 }

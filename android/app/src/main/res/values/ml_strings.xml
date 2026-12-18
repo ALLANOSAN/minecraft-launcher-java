@@ -25,4 +25,25 @@
     <string name="ml_sub_screenshots">Capturas do perfil ativo.</string>
     <string name="ml_sub_aparencia">Veja e troque a skin do personagem.</string>
     <string name="ml_sub_configuracoes">Memória, Java e preferências do launcher.</string>
+
+    <!-- Versões -->
+    <string name="ml_carregando">Carregando...</string>
+    <string name="ml_instalar">Instalar</string>
+    <string name="ml_instalada">Instalada</string>
+    <string name="ml_tentar_de_novo">Tentar de novo</string>
+    <string name="ml_erro_lista">Não foi possível carregar a lista de versões: %1$s</string>
+    <string name="ml_instalando">Baixando %1$s… %2$s</string>
+    <string name="ml_instalou">%1$s instalada. O perfil \"%1$s\" está ativo.</string>
+    <string name="ml_erro_instalar">Falha ao instalar %1$s: %2$s</string>
+    <string name="ml_nenhuma_versao">Nenhuma versão encontrada.</string>
+
+    <!-- Perfis -->
+    <string name="ml_novo_perfil">Novo perfil</string>
+    <string name="ml_nome_do_perfil">Nome do perfil</string>
+    <string name="ml_versao">Versão</string>
+    <string name="ml_criar">Criar</string>
+    <string name="ml_cancelar">Cancelar</string>
+    <string name="ml_instale_primeiro">Instale uma versão em Versões primeiro.</string>
+    <string name="ml_ir_para_versoes">Ir para Versões</string>
+    <string name="ml_perfil_vazio_dica">Perfil vazio: depois coloque os mods na pasta dele ou pela tela de Mods.</string>
 </resources>
