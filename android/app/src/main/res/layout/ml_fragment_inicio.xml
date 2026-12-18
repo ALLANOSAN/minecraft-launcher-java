@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- homePane do PC: perfil ativo em destaque e ficha de fatos -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="28dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:letterSpacing="0.08"
+            android:text="@string/ml_perfil_ativo"
+            android:textColor="@color/ml_gravel"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/ml_inicio_nome"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textColor="@color/ml_quartz"
+            android:textSize="@dimen/ml_hero"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/ml_inicio_sub"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/ml_sub_inicio"
+            android:textColor="@color/ml_clay"
+            android:textSize="@dimen/ml_subtitulo" />
+
+        <LinearLayout
+            android:id="@+id/ml_inicio_fatos"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:orientation="horizontal" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:orientation="horizontal">
+
+            <include
+                android:id="@+id/ml_inicio_mais_nova"
+                layout="@layout/ml_fato" />
+
+            <Button
+                android:id="@+id/ml_inicio_novo_perfil"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:text="@string/ml_novo_perfil"
+                android:textColor="@color/ml_sculk" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

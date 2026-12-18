@@ -46,4 +46,15 @@
     <string name="ml_instale_primeiro">Instale uma versão em Versões primeiro.</string>
     <string name="ml_ir_para_versoes">Ir para Versões</string>
     <string name="ml_perfil_vazio_dica">Perfil vazio: depois coloque os mods na pasta dele ou pela tela de Mods.</string>
+
+    <!-- Início (homePane do PC) -->
+    <string name="ml_rotulo_versao">VERSÃO</string>
+    <string name="ml_rotulo_memoria">MEMÓRIA</string>
+    <string name="ml_rotulo_java">JAVA</string>
+    <string name="ml_rotulo_ultima_sessao">ÚLTIMA SESSÃO</string>
+    <string name="ml_rotulo_versao_mais_nova">VERSÃO MAIS NOVA</string>
+    <string name="ml_memoria_faixa">%1$d–%2$d MB</string>
+    <string name="ml_java_n">Java %1$d</string>
+    <string name="ml_traco">—</string>
+    <string name="ml_sem_perfil_dica">Instale uma versão em Versões ou crie um perfil.</string>
 </resources>
