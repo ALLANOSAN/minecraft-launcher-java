@@ -45,7 +45,7 @@ o CI e o jpackage, sem ganho para o usuário do PC. Por isso:
 | PR | Conteúdo |
 |---|---|
 | **1a** | pom pai + módulos `core` e `desktop`; move para o `core` as classes que já são puras e seus testes; regra de imports; scripts e CI apontando para `desktop/target/` |
-| **1b** | desacoplar e mover `VersionManager` e `ModManager` (recebem nº de threads/URLs em vez de ler o `SettingsManager`; erro sai por callback em vez de `ErrorReporter`) e `MicrosoftAuth` (troca `java.net.http` por OkHttp) |
+| **1b** | desacoplar e mover `VersionManager` e `ModManager` (leem threads/URLs e mandam erros por uma interface `CoreConfig`, em vez do `SettingsManager` e do `ErrorReporter`; no PC, `DesktopCoreConfig`), `MicrosoftAuth` (troca `java.net.http` por OkHttp) e as que dependiam do `VersionManager`: `GameLauncher`, `LibraryVerifier`, `NativesExtractor` |
 
 ### Classes que vão para o `core` na 1a
 

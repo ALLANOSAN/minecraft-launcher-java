@@ -6,15 +6,17 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.minelauncher.models.GameProfile;
 import com.minelauncher.utils.JsonUtils;
+import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.net.URI;
 import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -30,11 +32,37 @@ public class MicrosoftAuth {
     private static final String CLIENT_ID = "00000000402b5328"; // App ID do Minecraft Launcher oficial
     private static final String SCOPE = "service::user.auth::SSI offline_access";
 
-    private final HttpClient httpClient;
+    private static final MediaType FORM = MediaType.get("application/x-www-form-urlencoded");
+    private static final MediaType JSON = MediaType.get("application/json");
+
+    private final OkHttpClient httpClient;
 
     public MicrosoftAuth() {
-        this.httpClient = HttpClient.newBuilder()
-                .followRedirects(HttpClient.Redirect.ALWAYS)
+        this(com.minelauncher.launcher.HttpClient.getInstance());
+    }
+
+    MicrosoftAuth(OkHttpClient httpClient) {
+        this.httpClient = httpClient;
+    }
+
+    /** Status e corpo já lidos; a conexão é fechada antes de devolver. */
+    private record Resposta(int status, String corpo) {}
+
+    private Resposta enviar(Request request) throws IOException {
+        try (Response response = httpClient.newCall(request).execute()) {
+            ResponseBody body = response.body();
+            return new Resposta(response.code(), body == null ? "" : body.string());
+        }
+    }
+
+    private static Request postForm(String url, String corpo) {
+        return new Request.Builder().url(url).post(RequestBody.create(corpo, FORM)).build();
+    }
+
+    private static Request postJson(String url, String corpo) {
+        return new Request.Builder().url(url)
+                .header("Accept", "application/json")
+                .post(RequestBody.create(corpo, JSON))
                 .build();
     }
 
@@ -130,25 +158,19 @@ public class MicrosoftAuth {
                 "&client_id=" + CLIENT_ID +
                 "&refresh_token=" + URLEncoder.encode(profile.getRefreshToken(), StandardCharsets.UTF_8);
 
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("https://login.microsoftonline.com/consumers/oauth2/v2.0/token"))
-                .header("Content-Type", "application/x-www-form-urlencoded")
-                .POST(HttpRequest.BodyPublishers.ofString(body))
-                .build();
-
-        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        Resposta response = enviar(postForm("https://login.microsoftonline.com/consumers/oauth2/v2.0/token", body));
         JsonObject json;
         try {
-            json = JsonParser.parseString(response.body()).getAsJsonObject();
+            json = JsonParser.parseString(response.corpo()).getAsJsonObject();
         } catch (Exception parseErr) {
-            throw new IOException("Resposta inválida do token endpoint no refresh: " + response.body(), parseErr);
+            throw new IOException("Resposta inválida do token endpoint no refresh: " + response.corpo(), parseErr);
         }
 
-        if (response.statusCode() != 200) {
+        if (response.status() != 200) {
             // Preserva error_description para diagnóstico
             String error = JsonUtils.getStringOrNull(json, "error");
             String desc = JsonUtils.getStringOrNull(json, "error_description");
-            throw new IOException("Refresh token falhou (HTTP " + response.statusCode() + "): "
+            throw new IOException("Refresh token falhou (HTTP " + response.status() + "): "
                     + (error != null ? error : "?")
                     + (desc != null ? " — " + desc : ""));
         }
@@ -176,18 +198,12 @@ public class MicrosoftAuth {
     private DeviceCodeResponse requestDeviceCode() throws IOException, InterruptedException {
         String body = "client_id=" + CLIENT_ID + "&scope=" + SCOPE;
 
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode"))
-                .header("Content-Type", "application/x-www-form-urlencoded")
-                .POST(HttpRequest.BodyPublishers.ofString(body))
-                .build();
-
-        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() != 200) {
-            throw new IOException("Erro ao pedir device code (HTTP " + response.statusCode() + "): " + response.body());
+        Resposta response = enviar(postForm("https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode", body));
+        if (response.status() != 200) {
+            throw new IOException("Erro ao pedir device code (HTTP " + response.status() + "): " + response.corpo());
         }
 
-        JsonObject json = JsonParser.parseString(response.body()).getAsJsonObject();
+        JsonObject json = JsonParser.parseString(response.corpo()).getAsJsonObject();
         return new DeviceCodeResponse(
                 JsonUtils.getStringOrThrow(json, "user_code", "DeviceCode"),
                 JsonUtils.getStringOrThrow(json, "verification_uri", "DeviceCode"),
@@ -207,21 +223,15 @@ public class MicrosoftAuth {
         int currentInterval = dcr.interval();
 
         while (System.currentTimeMillis() < expiry) {
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create("https://login.microsoftonline.com/consumers/oauth2/v2.0/token"))
-                    .header("Content-Type", "application/x-www-form-urlencoded")
-                    .POST(HttpRequest.BodyPublishers.ofString(body))
-                    .build();
-
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            Resposta response = enviar(postForm("https://login.microsoftonline.com/consumers/oauth2/v2.0/token", body));
             JsonObject json;
             try {
-                json = JsonParser.parseString(response.body()).getAsJsonObject();
+                json = JsonParser.parseString(response.corpo()).getAsJsonObject();
             } catch (Exception parseErr) {
-                throw new IOException("Resposta inválida do Microsoft token endpoint: " + response.body(), parseErr);
+                throw new IOException("Resposta inválida do Microsoft token endpoint: " + response.corpo(), parseErr);
             }
 
-            if (response.statusCode() == 200) {
+            if (response.status() == 200) {
                 String access = JsonUtils.getStringOrThrow(json, "access_token", "TokenResponse");
                 String refresh = JsonUtils.getStringOrNull(json, "refresh_token");
                 long expiresIn = JsonUtils.getIntOrDefault(json, "expires_in", 86400);
@@ -244,7 +254,7 @@ public class MicrosoftAuth {
                 case "access_denied":
                     throw new IOException("Usuário negou a autorização.");
                 case "":
-                    throw new IOException("Resposta sem campo 'error' (HTTP " + response.statusCode() + "): " + response.body());
+                    throw new IOException("Resposta sem campo 'error' (HTTP " + response.status() + "): " + response.corpo());
                 default:
                     throw new IOException("Erro no polling Microsoft: " + error
                             + (errorDesc != null ? " — " + errorDesc : ""));
@@ -266,18 +276,11 @@ public class MicrosoftAuth {
         body.addProperty("RelyingParty", "http://auth.xboxlive.com");
         body.addProperty("Authenticate", "JWT");
 
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("https://user.auth.xboxlive.com/user/authenticate"))
-                .header("Content-Type", "application/json")
-                .header("Accept", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
-                .build();
-
-        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() != 200) {
-            throw new IOException("Erro XBL (HTTP " + response.statusCode() + "): " + response.body());
+        Resposta response = enviar(postJson("https://user.auth.xboxlive.com/user/authenticate", body.toString()));
+        if (response.status() != 200) {
+            throw new IOException("Erro XBL (HTTP " + response.status() + "): " + response.corpo());
         }
-        return JsonParser.parseString(response.body()).getAsJsonObject();
+        return JsonParser.parseString(response.corpo()).getAsJsonObject();
     }
 
     private String extractUhsFromXbl(JsonObject xblResponse) {
@@ -313,50 +316,31 @@ public class MicrosoftAuth {
         body.addProperty("RelyingParty", "rp://api.minecraftservices.com/");
         body.addProperty("Authenticate", "JWT");
 
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("https://xsts.auth.xboxlive.com/xsts/authorize"))
-                .header("Content-Type", "application/json")
-                .header("Accept", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
-                .build();
-
-        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() != 200) {
-            throw new IOException("Erro XSTS (HTTP " + response.statusCode() + "): " + response.body());
+        Resposta response = enviar(postJson("https://xsts.auth.xboxlive.com/xsts/authorize", body.toString()));
+        if (response.status() != 200) {
+            throw new IOException("Erro XSTS (HTTP " + response.status() + "): " + response.corpo());
         }
-        return JsonParser.parseString(response.body()).getAsJsonObject();
+        return JsonParser.parseString(response.corpo()).getAsJsonObject();
     }
 
     private String getMinecraftToken(String uhs, String xstsToken) throws IOException, InterruptedException {
         JsonObject body = new JsonObject();
         body.addProperty("identityToken", "XBL3.0 x=" + uhs + ";" + xstsToken);
 
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("https://api.minecraftservices.com/authentication/login_with_xbox"))
-                .header("Content-Type", "application/json")
-                .header("Accept", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
-                .build();
-
-        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() != 200) {
-            throw new IOException("Erro Minecraft Login (HTTP " + response.statusCode() + "): " + response.body());
+        Resposta response = enviar(postJson("https://api.minecraftservices.com/authentication/login_with_xbox", body.toString()));
+        if (response.status() != 200) {
+            throw new IOException("Erro Minecraft Login (HTTP " + response.status() + "): " + response.corpo());
         }
-        JsonObject json = JsonParser.parseString(response.body()).getAsJsonObject();
+        JsonObject json = JsonParser.parseString(response.corpo()).getAsJsonObject();
         return JsonUtils.getStringOrThrow(json, "access_token", "MinecraftToken");
     }
 
     private JsonObject getMinecraftProfile(String mcAccessToken) throws IOException, InterruptedException {
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("https://api.minecraftservices.com/minecraft/profile"))
-                .header("Authorization", "Bearer " + mcAccessToken)
-                .GET()
-                .build();
-
-        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() != 200) {
-            throw new IOException("Erro Perfil Minecraft (HTTP " + response.statusCode() + "): " + response.body());
+        Resposta response = enviar(new Request.Builder().url("https://api.minecraftservices.com/minecraft/profile")
+                .header("Authorization", "Bearer " + mcAccessToken).get().build());
+        if (response.status() != 200) {
+            throw new IOException("Erro Perfil Minecraft (HTTP " + response.status() + "): " + response.corpo());
         }
-        return JsonParser.parseString(response.body()).getAsJsonObject();
+        return JsonParser.parseString(response.corpo()).getAsJsonObject();
     }
 }
