@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Medidas do launcher de PC (dark-theme.css e main.fxml) -->
+    <dimen name="ml_rail_largura">72dp</dimen>
+    <dimen name="ml_rail_item">44dp</dimen>
+    <dimen name="ml_topo_altura">48dp</dimen>
+    <dimen name="ml_launchbar_altura">78dp</dimen>
+    <dimen name="ml_titulo">20sp</dimen>
+    <dimen name="ml_subtitulo">13sp</dimen>
+    <dimen name="ml_hero">28sp</dimen>
+</resources>

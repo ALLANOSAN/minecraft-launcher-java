@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Textos iguais aos do launcher de PC (main.fxml) -->
+    <string name="ml_app_nome">MineLauncher</string>
+    <string name="ml_marca">MINELAUNCHER</string>
+    <string name="ml_conta">Conta</string>
+    <string name="ml_perfil_ativo">PERFIL ATIVO</string>
+    <string name="ml_jogar">JOGAR</string>
+
+    <string name="ml_tela_inicio">Início</string>
+    <string name="ml_tela_versoes">Versões</string>
+    <string name="ml_tela_mods">Mods e modpacks</string>
+    <string name="ml_tela_resource_packs">Resource packs</string>
+    <string name="ml_tela_mundos">Mundos</string>
+    <string name="ml_tela_screenshots">Screenshots</string>
+    <string name="ml_tela_aparencia">Aparência</string>
+    <string name="ml_tela_configuracoes">Configurações</string>
+
+    <string name="ml_sub_inicio">Bem-vindo de volta.</string>
+    <string name="ml_sub_versoes">Instale versões do Minecraft para usar nos seus perfis.</string>
+    <string name="ml_sub_mods">Busque no Modrinth e no CurseForge, ou importe um pack do disco.</string>
+    <string name="ml_sub_resource_packs">Pacotes de recursos do perfil ativo.</string>
+    <string name="ml_sub_mundos">Saves do perfil ativo. O backup copia só a pasta saves.</string>
+    <string name="ml_sub_screenshots">Capturas do perfil ativo.</string>
+    <string name="ml_sub_aparencia">Veja e troque a skin do personagem.</string>
+    <string name="ml_sub_configuracoes">Memória, Java e preferências do launcher.</string>
+</resources>

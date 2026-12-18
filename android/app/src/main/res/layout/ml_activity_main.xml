@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mesma estrutura do launcher de PC (main.fxml): topo, barra lateral, conteúdo, barra de jogar -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/ml_obsidian"
+    android:orientation="vertical">
+
+    <!-- Barra do topo -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/ml_topo_altura"
+        android:background="@color/ml_deepslate"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="23dp"
+        android:paddingEnd="8dp">
+
+        <View
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:background="@drawable/ml_marca_bg" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:letterSpacing="0.12"
+            android:text="@string/ml_marca"
+            android:textColor="@color/ml_quartz"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/ml_conta"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/ml_rail_item_bg"
+            android:contentDescription="@string/ml_conta"
+            android:src="@drawable/ml_ic_conta"
+            app:tint="@color/ml_clay" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/ml_seam" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <!-- Barra lateral: a MainActivity cria um botão por Tela. Rola quando a
+             altura do celular deitado não cabe os 8 itens; fillViewport deixa
+             Configurações embaixo quando cabe. -->
+        <ScrollView
+            android:layout_width="@dimen/ml_rail_largura"
+            android:layout_height="match_parent"
+            android:background="@color/ml_deepslate"
+            android:fillViewport="true"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/ml_rail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingTop="12dp"
+                android:paddingBottom="12dp" />
+        </ScrollView>
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="match_parent"
+            android:background="@color/ml_seam" />
+
+        <FrameLayout
+            android:id="@+id/ml_conteudo"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/ml_seam" />
+
+    <!-- Barra de jogar -->
+    <LinearLayout
+        android:id="@+id/ml_launchbar"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/ml_launchbar_altura"
+        android:background="@color/ml_deepslate"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="12dp">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:letterSpacing="0.08"
+                android:text="@string/ml_perfil_ativo"
+                android:textColor="@color/ml_gravel"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/ml_perfil_nome"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="1.21.1"
+                android:textColor="@color/ml_quartz"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/ml_jogar"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:background="@drawable/ml_play_bg"
+            android:minWidth="160dp"
+            android:text="@string/ml_jogar"
+            android:textColor="@color/ml_obsidian"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</LinearLayout>
