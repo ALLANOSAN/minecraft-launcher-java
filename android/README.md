@@ -12,6 +12,9 @@ A lógica de versões, mods e contas é o `core`, o mesmo do launcher de PC
   `app_pojavlauncher` do Amethyst, porque as telas chamam o motor.
 - `android/app/src/test`: testes JUnit 4 do nosso código (rodam sem aparelho).
 - `android/core-gradle`: compila `core/src/main/java` (Java 17) para o app.
+  O `Nucleo` do app usa o `ProfileManager` e o `VersionManager` do core na
+  `.minecraft` do motor, com o mesmo arquivo de perfis do PC
+  (`mine_launcher_profiles.json`).
 - `android/patches`: as mudanças no Amethyst (lista abaixo).
 - `android/vendor/amethyst`: o Amethyst no commit fixo, com os patches (não versionado).
 
@@ -65,7 +68,9 @@ adb install -r android/vendor/amethyst/app_pojavlauncher/build/outputs/apk/debug
 4. Abra o app pelo ícone "MineLauncher" (o único). A primeira tela pede a
    permissão de armazenamento, extrai o motor, cria a pasta de dados em
    `/sdcard/Android/data/com.minelauncher.android.poc` e abre a nossa tela.
-5. Envie o 1.21.1 do PC para o aparelho:
+5. Instale uma versão pela tela **Versões** do app (lista oficial da Mojang;
+   instalar cria o perfil e o deixa ativo). Também dá para criar um perfil vazio
+   em **Início → Novo perfil**. Opcional, para testes: enviar o 1.21.1 do PC:
 
 ```bash
 android/scripts/enviar-versao.sh --listar   # só mostra o que seria copiado
@@ -126,6 +131,9 @@ Depois de editar algo em `android/vendor/amethyst`, gere um novo patch com
   `LancadorDoJogo`; a saída normal do jogo (código 0) também passa pela
   `ExitActivity`, que reabre o launcher (o motor encerra o processo do
   launcher quando o jogo abre)
+- `0007-memoria-minima.patch`: `-Xms` vem da preferência `ml_ram_minima`
+  (memória mínima do perfil), não mais igual ao `-Xmx`, para o G1 devolver
+  memória ao sistema; a `PocActivity` lança por um `LaunchProfile`
 
 ## Licença
 
