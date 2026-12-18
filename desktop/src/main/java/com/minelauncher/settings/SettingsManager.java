@@ -3,6 +3,7 @@ package com.minelauncher.settings;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
+import com.minelauncher.core.CoreConfig;
 import com.minelauncher.models.GameProfile;
 import com.minelauncher.utils.SecretCodec;
 import org.slf4j.Logger;
@@ -72,8 +73,8 @@ public class SettingsManager {
                 // quiet
             }
         }
-        this.curseForgeProxyUrl = props.getProperty("curseforge.proxy.url", "https://minecraft-launcher-java.vercel.app/api/cf");
-        this.modrinthApiUrl = props.getProperty("modrinth.api.url", "https://api.modrinth.com/v2");
+        this.curseForgeProxyUrl = props.getProperty("curseforge.proxy.url", CoreConfig.CURSEFORGE_PROXY_PADRAO);
+        this.modrinthApiUrl = props.getProperty("modrinth.api.url", CoreConfig.MODRINTH_API_PADRAO);
         this.errorReportUrl = props.getProperty("error.report.url", "");
         this.backupPath = props.getProperty("backup.path", "");
 
@@ -100,8 +101,8 @@ public class SettingsManager {
                     showSnapshots = data.showSnapshots;
                     downloadThreads = data.downloadThreads > 0 ? data.downloadThreads : 8;
                     language = data.language != null ? data.language : "pt_BR";
-                    curseForgeProxyUrl = data.curseForgeProxyUrl != null && !data.curseForgeProxyUrl.isBlank() ? data.curseForgeProxyUrl : "https://minecraft-launcher-java.vercel.app/api/cf";
-                    modrinthApiUrl = data.modrinthApiUrl != null && !data.modrinthApiUrl.isBlank() ? data.modrinthApiUrl : "https://api.modrinth.com/v2";
+                    curseForgeProxyUrl = data.curseForgeProxyUrl != null && !data.curseForgeProxyUrl.isBlank() ? data.curseForgeProxyUrl : CoreConfig.CURSEFORGE_PROXY_PADRAO;
+                    modrinthApiUrl = data.modrinthApiUrl != null && !data.modrinthApiUrl.isBlank() ? data.modrinthApiUrl : CoreConfig.MODRINTH_API_PADRAO;
                     errorReportUrl = data.errorReportUrl != null ? data.errorReportUrl : "";
                     errorReportingEnabled = data.errorReportingEnabled; // CRIT-4
                     backupPath = data.backupPath != null ? data.backupPath : "";

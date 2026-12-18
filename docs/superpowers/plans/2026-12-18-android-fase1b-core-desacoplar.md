@@ -18,7 +18,7 @@
 - Pacotes Java das classes movidas não mudam (só o módulo). Mover com `git mv`.
 - Sem mudança de comportamento no launcher de PC.
 - Linha de base: 158 testes em `android` (fd6c7a1). Este plano soma 5 → **163**.
-- Contar testes: `cat core/target/surefire-reports/TEST-*.xml desktop/target/surefire-reports/TEST-*.xml | grep -o '<testsuite [^>]*' | grep -o ' tests="[0-9]*"' | awk -F'"' '{s+=$2} END {print s}'`
+- Contar testes (sempre depois de `clean`, senão sobram relatórios de testes movidos): `cat core/target/surefire-reports/TEST-*.xml desktop/target/surefire-reports/TEST-*.xml | grep -o '<testsuite [^>]*' | grep -o ' tests="[0-9]*"' | awk -F'"' '{s+=$2} END {print s}'`
 
 ---
 
@@ -212,7 +212,7 @@ Em `LauncherModule.configure()`, trocar a linha do `VersionManager` por:
 
 (imports `com.minelauncher.core.CoreConfig` e `com.minelauncher.settings.DesktopCoreConfig`). No `SettingsManager`, trocar os literais `"https://api.modrinth.com/v2"` e `"https://minecraft-launcher-java.vercel.app/api/cf"` (linhas 75, 76, 103 e 104) por `CoreConfig.MODRINTH_API_PADRAO` e `CoreConfig.CURSEFORGE_PROXY_PADRAO`.
 
-- [ ] **Passo 8: Verificar.** `mvn -B -q verify` na raiz passa; total de testes = **160**. `grep -rn "new VersionManager(" desktop/src/main` → só o do `LauncherModule`, com `coreConfig`.
+- [ ] **Passo 8: Verificar.** `mvn -B -q clean verify` na raiz passa; total de testes = **160**. `grep -rn "new VersionManager(" desktop/src/main` → só o do `LauncherModule`, com `coreConfig`.
 
 - [ ] **Passo 9: Commit.** `git add -A && git commit -m "refactor(core): VersionManager e GameLauncher no core com CoreConfig"` (+ trailer).
 
@@ -330,7 +330,7 @@ Import `com.minelauncher.core.CoreConfig`. Conferir: `grep -n "SettingsManager\|
         bind(ModManager.class).toInstance(new ModManager(SettingsManager.getInstance().getBaseDir(), coreConfig));
 ```
 
-- [ ] **Passo 5: Verificar.** `mvn -B -q verify` passa; total = **161**.
+- [ ] **Passo 5: Verificar.** `mvn -B -q clean verify` passa; total = **161**.
 
 - [ ] **Passo 6: Commit.** `git add -A && git commit -m "refactor(core): ModManager no core com CoreConfig"` (+ trailer).
 
@@ -496,7 +496,7 @@ Diferenças aceitas, a registrar no PR:
 - [ ] **Passo 5: Atualizar o design.** Na tabela de PRs do spec, a linha **1b** passa a citar também `GameLauncher`, `LibraryVerifier` e `NativesExtractor` e a interface `CoreConfig`.
 
 - [ ] **Passo 6: Verificação final.**
-  - `mvn -B -q verify` na raiz → passa, total = **163**.
+  - `mvn -B -q clean verify` na raiz → passa, total = **163**.
   - `unzip -l desktop/target/minecraft-launcher.jar | grep -c 'com/minelauncher/\(auth/MicrosoftAuth\|mods/ModManager\|launcher/VersionManager\|core/CoreConfig\)\.class'` → 4.
   - `grep -rln "SettingsManager\|ErrorReporter\|java\.net\.http" core/src/main` → nada.
   - **Manual (pedir ao usuário):** abrir o launcher de PC (`./launcher.sh`), fazer login Microsoft ou entrar com uma conta Microsoft já salva (passa pelo refresh), buscar um mod no Modrinth e abrir uma versão. Registrar o resultado no PR.

@@ -3,6 +3,7 @@ package com.minelauncher.launcher;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.minelauncher.core.CoreConfig;
 import com.minelauncher.models.VersionDetail;
 import com.minelauncher.models.VersionInfo;
 import com.minelauncher.utils.FileUtils;
@@ -58,9 +59,16 @@ public class VersionManager {
     // ambos os valores referenciam a mesma constante, evitando drift.
     private static final int DETAIL_CACHE_MAX = 32;
 
+    private final CoreConfig config;
+
     public VersionManager(File baseDir) {
+        this(baseDir, CoreConfig.padrao());
+    }
+
+    public VersionManager(File baseDir, CoreConfig config) {
         this.baseDir = baseDir;
         this.downloader = new DownloadManager();
+        this.config = config;
     }
 
     /**
@@ -288,10 +296,7 @@ public class VersionManager {
         int total = objects.size();
         if (total == 0) return;
 
-        int threadCount = com.minelauncher.settings.SettingsManager.getInstance().getDownloadThreads();
-        if (threadCount <= 0 || threadCount > 32) {
-            threadCount = 8;
-        }
+        int threadCount = config.threadsDeDownload();
 
         // BUG-7: monta a lista de tarefas e delega ao helper downloadParallel.
         List<Runnable> assetTasks = new ArrayList<>(total);
@@ -346,10 +351,7 @@ public class VersionManager {
         int total = toDownload.size();
         if (total == 0) return;
 
-        int threadCount = com.minelauncher.settings.SettingsManager.getInstance().getDownloadThreads();
-        if (threadCount <= 0 || threadCount > 32) {
-            threadCount = 8;
-        }
+        int threadCount = config.threadsDeDownload();
 
         // BUG-7: monta a lista de tarefas e delega ao helper downloadParallel.
         List<Runnable> libTasks = new ArrayList<>(total);

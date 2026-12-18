@@ -3,10 +3,12 @@ package com.minelauncher.di;
 import com.google.inject.AbstractModule;
 import com.google.inject.Provides;
 import com.google.inject.Singleton;
+import com.minelauncher.core.CoreConfig;
 import com.minelauncher.launcher.GameLauncher;
 import com.minelauncher.launcher.VersionManager;
 import com.minelauncher.mods.ModManager;
 import com.minelauncher.profiles.ProfileManager;
+import com.minelauncher.settings.DesktopCoreConfig;
 import com.minelauncher.settings.SettingsManager;
 import com.minelauncher.skin.SkinManager;
 import com.minelauncher.ui.services.*;
@@ -18,7 +20,9 @@ public class LauncherModule extends AbstractModule {
         bind(SettingsManager.class).toInstance(SettingsManager.getInstance());
         
         // Services/Managers needed for injection
-        bind(VersionManager.class).toInstance(new VersionManager(SettingsManager.getInstance().getBaseDir()));
+        CoreConfig coreConfig = new DesktopCoreConfig();
+        bind(CoreConfig.class).toInstance(coreConfig);
+        bind(VersionManager.class).toInstance(new VersionManager(SettingsManager.getInstance().getBaseDir(), coreConfig));
         bind(ProfileManager.class).toInstance(new ProfileManager(SettingsManager.getInstance().getBaseDir()));
         bind(ModManager.class).toInstance(new ModManager(SettingsManager.getInstance().getBaseDir()));
         // ponytail: GameLauncher moved to @Provides below so it reuses the injected VersionManager
