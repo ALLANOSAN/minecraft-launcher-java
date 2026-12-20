@@ -65,6 +65,9 @@ public final class JavaRequirement {
                 java.util.regex.Pattern.compile("^(\\d+)\\.(\\d+)(?:\\.(\\d+))?").matcher(mcVersion);
         if (!m.find()) return DEFAULT_JAVA;
 
+        // Numeração por ano (26.1, 26.4.1...): o JSON dessas versões pede Java 25
+        if (Integer.parseInt(m.group(1)) >= 26) return 25;
+
         int minor = Integer.parseInt(m.group(2));
         int patch = m.group(3) != null ? Integer.parseInt(m.group(3)) : 0;
 
