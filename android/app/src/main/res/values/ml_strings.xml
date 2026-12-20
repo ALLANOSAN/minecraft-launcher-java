@@ -106,7 +106,7 @@
     <!-- Java automático (2d) -->
     <string name="ml_javas_instalados">Instalados no celular:</string>
     <string name="ml_java_linha">Java %1$d  ·  %2$s</string>
-    <string name="ml_java_sera_baixado">  ·  será baixado ao jogar</string>
-    <string name="ml_java_ja_instalado">  ·  já instalado</string>
+    <string name="ml_java_sera_baixado">\u0020\u0020·\u0020\u0020será baixado ao jogar</string>
+    <string name="ml_java_ja_instalado">\u0020\u0020·\u0020\u0020já instalado</string>
     <string name="ml_nenhum_java">Nenhum ainda: o launcher baixa o Java certo quando você joga.</string>
 </resources>
