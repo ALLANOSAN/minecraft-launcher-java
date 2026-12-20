@@ -1,0 +1,350 @@
+diff --git a/app_pojavlauncher/src/main/jni/Android.mk b/app_pojavlauncher/src/main/jni/Android.mk
+index c61430de6..7468e2a8d 100644
+--- a/app_pojavlauncher/src/main/jni/Android.mk
++++ b/app_pojavlauncher/src/main/jni/Android.mk
+@@ -56,7 +56,8 @@ LOCAL_SRC_FILES := \
+     native_hooks/exit_hook.c \
+     native_hooks/chmod_hook.c \
+     native_hooks/sdl_hook.c \
+-    native_hooks/dlopen_hook.c
++    native_hooks/dlopen_hook.c \
++    native_hooks/vulkan_ponte.c
+ include $(BUILD_SHARED_LIBRARY)
+ 
+ #ifeq ($(TARGET_ARCH_ABI),arm64-v8a)
+diff --git a/app_pojavlauncher/src/main/jni/native_hooks/dlopen_hook.c b/app_pojavlauncher/src/main/jni/native_hooks/dlopen_hook.c
+index bfd3f0cc1..7a484c3eb 100644
+--- a/app_pojavlauncher/src/main/jni/native_hooks/dlopen_hook.c
++++ b/app_pojavlauncher/src/main/jni/native_hooks/dlopen_hook.c
+@@ -122,13 +122,58 @@ static JNI_OnLoad_t get_jni_onload_wrapper(
+     return NULL;
+ }
+ 
++/*
++ * MineLauncher: funções que a LWJGL 3.4.3 (Minecraft 26.4+) exige do
++ * libshaderc, mas que o libshaderc do motor (build antigo do SPIRV-Tools) não
++ * exporta. A LWJGL só confere se existem ao carregar a classe SPV; o jogo usa
++ * spvContextCreate/spvValidate*, que são as reais. Estas são substitutas
++ * mínimas: as de versão devolvem um texto, as de fuzzer/reducer não fazem nada.
++ */
++static const char *ml_spv_versao(void) { return "SPIRV-Tools (MineLauncher)"; }
++static void *ml_spv_nulo(void) { return NULL; }
++static void ml_spv_nada(void) { }
++
++static void *ml_spv_substituto(const char *symbol) {
++    if (strncmp(symbol, "spv", 3) != 0) return NULL;
++    if (strcmp(symbol, "spvSoftwareVersionString") == 0
++        || strcmp(symbol, "spvSoftwareVersionDetailsString") == 0) return (void *) ml_spv_versao;
++    if (strcmp(symbol, "spvFuzzerOptionsCreate") == 0
++        || strcmp(symbol, "spvReducerOptionsCreate") == 0) return (void *) ml_spv_nulo;
++    if (strncmp(symbol, "spvFuzzerOptions", 16) == 0
++        || strncmp(symbol, "spvReducerOptions", 17) == 0) return (void *) ml_spv_nada;
++    return NULL;
++}
++
+ void *custom_dlsym(void *handle, const char *symbol) {
+     void *result = BYTEHOOK_CALL_PREV(
+             custom_dlsym,
+             dlsym_func_t,
+             handle,
+             symbol);
++    if (result == NULL && symbol != NULL) {
++        void *substituto = ml_spv_substituto(symbol);
++        if (substituto != NULL) {
++            LOGI("MineLauncher: %s ausente no libshaderc, usando substituto", symbol);
++            BYTEHOOK_POP_STACK();
++            return substituto;
++        }
++    }
++    if (result != NULL && symbol != NULL) {
++        void *ponte = vulkan_ponte_substituto(symbol, result);
++        if (ponte != NULL) {
++            BYTEHOOK_POP_STACK();
++            return ponte;
++        }
++    }
+     LibraryRedirect *redirect = get_redirect_by_handle(handle);
++    // MineLauncher: o LWJGL pega as funções do SDL por dlsym; troca as de janela
++    if (redirect != NULL && result != NULL && strstr(redirect->library_name, "libSDL3")) {
++        void *substituto = sdl_janela_unica_substituto(symbol, result);
++        if (substituto != NULL) {
++            BYTEHOOK_POP_STACK();
++            return substituto;
++        }
++    }
+     if ((redirect != NULL) && strcmp(symbol, "JNI_OnLoad") == 0) {
+         if (strstr(redirect->library_name, "libSDL3")) {
+             redirect->jni_onload = (JNI_OnLoad_t) result;
+diff --git a/app_pojavlauncher/src/main/jni/native_hooks/native_hooks.h b/app_pojavlauncher/src/main/jni/native_hooks/native_hooks.h
+index d424f8984..0f5a3bd34 100644
+--- a/app_pojavlauncher/src/main/jni/native_hooks/native_hooks.h
++++ b/app_pojavlauncher/src/main/jni/native_hooks/native_hooks.h
+@@ -13,5 +13,10 @@ typedef bytehook_stub_t (*bytehook_hook_all_t)(const char *callee_path_name, con
+ void create_chmod_hooks(bytehook_hook_all_t bytehook_hook_all_p);
+ void create_sdl_hooks(bytehook_hook_all_t bytehook_hook_all_p);
+ void create_dlopen_hooks(bytehook_hook_all_t bytehook_hook_all_p);
++// MineLauncher: janela SDL única (ver sdl_hook.c). Devolve o substituto do
++// símbolo pedido ao libSDL3, ou NULL se o símbolo não é tratado.
++void *sdl_janela_unica_substituto(const char *symbol, void *original);
++// MineLauncher: ponte Vulkan (ver vulkan_ponte.c).
++void *vulkan_ponte_substituto(const char *symbol, void *original);
+ 
+ #endif //POJAVLAUNCHER_NATIVE_HOOKS_H
+diff --git a/app_pojavlauncher/src/main/jni/native_hooks/sdl_hook.c b/app_pojavlauncher/src/main/jni/native_hooks/sdl_hook.c
+index a0015d09c..18f821a19 100644
+--- a/app_pojavlauncher/src/main/jni/native_hooks/sdl_hook.c
++++ b/app_pojavlauncher/src/main/jni/native_hooks/sdl_hook.c
+@@ -10,6 +10,7 @@
+ #include <jni.h>
+ #include <stdlib.h>
+ #include <pthread.h>
++#include <string.h>
+ 
+ DECL_DLSYM(SDL_InitSubSystem)
+ DECL_DLSYM(SDL_OpenGamepad)
+@@ -41,6 +42,10 @@ static bool custom_SDL_InitSubSystem_Func(SDL_InitFlags flags) {
+     // This is the normal for the launcher, the default in SDL is false.
+     SET_DLSYM_PTR(dlopen("libSDL3.so", RTLD_NOLOAD), SDL_SetHint);
+     if (SDL_SetHint_p) SDL_SetHint_p("SDL_RETURN_KEY_HIDES_IME", "true");
++    // MineLauncher: o jogo é sempre deitado. O MC 26.3+ cria primeiro uma
++    // janela utilitária invisível (que vira a janela única) e o SDL do Android
++    // escolheria a orientação pelo tamanho dela, deixando a tela em pé.
++    if (SDL_SetHint_p) SDL_SetHint_p("SDL_ORIENTATIONS", "LandscapeLeft LandscapeRight");
+     // FIXME: MobileGlues has issues with passing in the proper EGL params to make this work
+     const char *egl = getenv("POJAVEXEC_EGL");
+     if (egl && strcmp(egl, "libmobileglues.so") == 0) {
+@@ -386,4 +391,67 @@ void create_sdl_hooks(bytehook_hook_all_t bytehook_hook_all_p) {
+     bytehook_stub_t stub_SDL_CloseJoystick = bytehook_hook_all_p(NULL, "SDL_CloseJoystick", &custom_SDL_CloseJoystick_Func, NULL, NULL);
+     bytehook_stub_t stub_SDL_CloseGamepad  = bytehook_hook_all_p(NULL, "SDL_CloseGamepad",  &custom_SDL_CloseGamepad_Func,  NULL, NULL);
+     LOGI("Successfully initialized SDL hook, stub: %p\n", stub_SDL_InitSubSystem);
+-}
+\ No newline at end of file
++}
++/*
++ * MineLauncher: janela SDL única.
++ *
++ * O Minecraft 26.3+ cria janelas SDL extras e invisíveis para o OpenGL
++ * ("RenderPearl OpenGL Hidden Utility Window", que guarda o contexto, e
++ * "Hidden Test Window") além da janela do jogo. No Android só existe uma
++ * superfície e o SDL recusa a segunda janela ("Android only supports one
++ * window"). Como o motor já faz com o GLFW, todas as janelas pedidas viram a
++ * mesma janela real, com contagem de referências; ela só é destruída quando a
++ * última é liberada. A primeira é criada sem SDL_WINDOW_HIDDEN porque é a tela.
++ */
++typedef SDL_Window *(*ml_SDL_CreateWindow_t)(const char *, int, int, SDL_WindowFlags);
++typedef void (*ml_SDL_DestroyWindow_t)(SDL_Window *);
++
++static ml_SDL_CreateWindow_t g_criar_janela_original = NULL;
++static ml_SDL_DestroyWindow_t g_destruir_janela_original = NULL;
++static pthread_mutex_t g_janela_mutex = PTHREAD_MUTEX_INITIALIZER;
++static SDL_Window *g_janela = NULL;
++static int g_janela_refs = 0;
++
++static SDL_Window *ml_SDL_CreateWindow(const char *titulo, int largura, int altura, SDL_WindowFlags flags) {
++    pthread_mutex_lock(&g_janela_mutex);
++    if (g_janela != NULL) {
++        g_janela_refs++;
++        LOGI("MineLauncher: SDL_CreateWindow(\"%s\") reaproveita a janela única (refs=%d)", titulo, g_janela_refs);
++        pthread_mutex_unlock(&g_janela_mutex);
++        return g_janela;
++    }
++    SDL_Window *janela = g_criar_janela_original(titulo, largura, altura, flags & ~SDL_WINDOW_HIDDEN);
++    if (janela != NULL) {
++        g_janela = janela;
++        g_janela_refs = 1;
++    }
++    LOGI("MineLauncher: SDL_CreateWindow(\"%s\") cria a janela única %p", titulo, janela);
++    pthread_mutex_unlock(&g_janela_mutex);
++    return janela;
++}
++
++static void ml_SDL_DestroyWindow(SDL_Window *janela) {
++    pthread_mutex_lock(&g_janela_mutex);
++    if (janela != NULL && janela == g_janela) {
++        if (--g_janela_refs > 0) {
++            LOGI("MineLauncher: SDL_DestroyWindow mantém a janela única (refs=%d)", g_janela_refs);
++            pthread_mutex_unlock(&g_janela_mutex);
++            return;
++        }
++        g_janela = NULL;
++    }
++    pthread_mutex_unlock(&g_janela_mutex);
++    g_destruir_janela_original(janela);
++}
++
++void *sdl_janela_unica_substituto(const char *symbol, void *original) {
++    if (strcmp(symbol, "SDL_CreateWindow") == 0) {
++        g_criar_janela_original = (ml_SDL_CreateWindow_t) original;
++        return (void *) ml_SDL_CreateWindow;
++    }
++    if (strcmp(symbol, "SDL_DestroyWindow") == 0) {
++        g_destruir_janela_original = (ml_SDL_DestroyWindow_t) original;
++        return (void *) ml_SDL_DestroyWindow;
++    }
++    return NULL;
++}
+diff --git a/app_pojavlauncher/src/main/jni/native_hooks/vulkan_ponte.c b/app_pojavlauncher/src/main/jni/native_hooks/vulkan_ponte.c
+new file mode 100644
+index 000000000..e0451821d
+--- /dev/null
++++ b/app_pojavlauncher/src/main/jni/native_hooks/vulkan_ponte.c
+@@ -0,0 +1,159 @@
++/*
++ * MineLauncher: ponte Vulkan entre o Minecraft 26.x e drivers Vulkan 1.3.
++ *
++ * O Minecraft 26.2+ exige a extensão VK_EXT_vertex_attribute_divisor pelo nome.
++ * Drivers recentes (ex.: Mali-G720, Vulkan 1.3.278) anunciam só a versão
++ * promovida, VK_KHR_vertex_attribute_divisor, com o mesmo recurso. As
++ * estruturas de recursos e de estado do pipeline têm o mesmo sType nas duas
++ * (1000190002 e 1000190001); só a de propriedades muda (EXT 1000190000,
++ * KHR 1000525000). A ponte:
++ *  - lista também a EXT quando o driver tem a KHR;
++ *  - troca a EXT pela KHR na criação do dispositivo;
++ *  - preenche as propriedades EXT a partir das KHR.
++ * O LWJGL pega o vkGetInstanceProcAddr por dlsym; o dlopen_hook entrega o nosso.
++ */
++#define VK_NO_PROTOTYPES
++#include <vulkan/vulkan.h>
++
++#include <stdlib.h>
++#include <string.h>
++
++#include "log.h"
++
++#define EXT_DIVISOR "VK_EXT_vertex_attribute_divisor"
++#define KHR_DIVISOR "VK_KHR_vertex_attribute_divisor"
++#define STYPE_PROPS_EXT ((VkStructureType) 1000190000)
++#define STYPE_PROPS_KHR ((VkStructureType) 1000525000)
++
++static PFN_vkGetInstanceProcAddr g_gipa_original = NULL;
++static PFN_vkEnumerateDeviceExtensionProperties g_enum_original = NULL;
++static PFN_vkCreateDevice g_criar_original = NULL;
++static PFN_vkGetPhysicalDeviceProperties2 g_props2_original = NULL;
++
++typedef struct {
++    VkStructureType sType;
++    void *pNext;
++    uint32_t maxVertexAttribDivisor;
++    VkBool32 supportsNonZeroFirstInstance;
++} ml_props_divisor_khr;
++
++/* Lista completa do driver (sem camada); quem chama libera. */
++static VkExtensionProperties *lista_do_driver(VkPhysicalDevice dispositivo, uint32_t *total) {
++    *total = 0;
++    if (g_enum_original(dispositivo, NULL, total, NULL) != VK_SUCCESS || *total == 0) return NULL;
++    VkExtensionProperties *lista = calloc(*total + 1, sizeof(VkExtensionProperties));
++    if (lista == NULL) return NULL;
++    if (g_enum_original(dispositivo, NULL, total, lista) < 0) {
++        free(lista);
++        return NULL;
++    }
++    return lista;
++}
++
++static int tem(const VkExtensionProperties *lista, uint32_t total, const char *nome) {
++    for (uint32_t i = 0; i < total; i++) {
++        if (strcmp(lista[i].extensionName, nome) == 0) return 1;
++    }
++    return 0;
++}
++
++static VKAPI_ATTR VkResult VKAPI_CALL ml_vkEnumerateDeviceExtensionProperties(
++        VkPhysicalDevice dispositivo, const char *camada, uint32_t *quantidade, VkExtensionProperties *saida) {
++    if (camada != NULL) return g_enum_original(dispositivo, camada, quantidade, saida);
++    uint32_t total;
++    VkExtensionProperties *lista = lista_do_driver(dispositivo, &total);
++    if (lista == NULL) return g_enum_original(dispositivo, camada, quantidade, saida);
++    if (tem(lista, total, KHR_DIVISOR) && !tem(lista, total, EXT_DIVISOR)) {
++        strncpy(lista[total].extensionName, EXT_DIVISOR, VK_MAX_EXTENSION_NAME_SIZE - 1);
++        lista[total].specVersion = 3;
++        total++;
++    }
++    VkResult r = VK_SUCCESS;
++    if (saida == NULL) {
++        *quantidade = total;
++    } else {
++        uint32_t n = *quantidade < total ? *quantidade : total;
++        memcpy(saida, lista, n * sizeof(VkExtensionProperties));
++        *quantidade = n;
++        if (n < total) r = VK_INCOMPLETE;
++    }
++    free(lista);
++    return r;
++}
++
++static VKAPI_ATTR VkResult VKAPI_CALL ml_vkCreateDevice(
++        VkPhysicalDevice dispositivo, const VkDeviceCreateInfo *info,
++        const VkAllocationCallbacks *alocador, VkDevice *saida) {
++    int pede_ext = -1, pede_khr = 0;
++    for (uint32_t i = 0; i < info->enabledExtensionCount; i++) {
++        if (strcmp(info->ppEnabledExtensionNames[i], EXT_DIVISOR) == 0) pede_ext = (int) i;
++        if (strcmp(info->ppEnabledExtensionNames[i], KHR_DIVISOR) == 0) pede_khr = 1;
++    }
++    if (pede_ext < 0) return g_criar_original(dispositivo, info, alocador, saida);
++
++    uint32_t total;
++    VkExtensionProperties *lista = lista_do_driver(dispositivo, &total);
++    int driver_tem_ext = lista != NULL && tem(lista, total, EXT_DIVISOR);
++    free(lista);
++    if (driver_tem_ext) return g_criar_original(dispositivo, info, alocador, saida);
++
++    // Troca a EXT pela KHR (ou só remove, se a KHR já foi pedida)
++    const char **nomes = calloc(info->enabledExtensionCount, sizeof(char *));
++    if (nomes == NULL) return VK_ERROR_OUT_OF_HOST_MEMORY;
++    uint32_t n = 0;
++    for (uint32_t i = 0; i < info->enabledExtensionCount; i++) {
++        if ((int) i == pede_ext) {
++            if (!pede_khr) nomes[n++] = KHR_DIVISOR;
++        } else {
++            nomes[n++] = info->ppEnabledExtensionNames[i];
++        }
++    }
++    VkDeviceCreateInfo copia = *info;
++    copia.enabledExtensionCount = n;
++    copia.ppEnabledExtensionNames = nomes;
++    LOGI("MineLauncher: vkCreateDevice com %s no lugar de %s", KHR_DIVISOR, EXT_DIVISOR);
++    VkResult r = g_criar_original(dispositivo, &copia, alocador, saida);
++    free(nomes);
++    return r;
++}
++
++static VKAPI_ATTR void VKAPI_CALL ml_vkGetPhysicalDeviceProperties2(
++        VkPhysicalDevice dispositivo, VkPhysicalDeviceProperties2 *props) {
++    g_props2_original(dispositivo, props);
++    for (VkBaseOutStructure *s = (VkBaseOutStructure *) props->pNext; s != NULL; s = s->pNext) {
++        if (s->sType != STYPE_PROPS_EXT) continue;
++        // A estrutura EXT é menor que a KHR: consulta à parte e copia o campo
++        ml_props_divisor_khr khr = { STYPE_PROPS_KHR, NULL, 0, VK_FALSE };
++        VkPhysicalDeviceProperties2 consulta = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &khr };
++        g_props2_original(dispositivo, &consulta);
++        ((VkPhysicalDeviceVertexAttributeDivisorPropertiesEXT *) s)->maxVertexAttribDivisor = khr.maxVertexAttribDivisor;
++    }
++}
++
++static VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL ml_vkGetInstanceProcAddr(VkInstance instancia, const char *nome) {
++    PFN_vkVoidFunction real = g_gipa_original(instancia, nome);
++    if (real == NULL || nome == NULL) return real;
++    if (strcmp(nome, "vkGetInstanceProcAddr") == 0) return (PFN_vkVoidFunction) ml_vkGetInstanceProcAddr;
++    if (strcmp(nome, "vkEnumerateDeviceExtensionProperties") == 0) {
++        g_enum_original = (PFN_vkEnumerateDeviceExtensionProperties) real;
++        return (PFN_vkVoidFunction) ml_vkEnumerateDeviceExtensionProperties;
++    }
++    if (strcmp(nome, "vkCreateDevice") == 0) {
++        g_criar_original = (PFN_vkCreateDevice) real;
++        return (PFN_vkVoidFunction) ml_vkCreateDevice;
++    }
++    if (strcmp(nome, "vkGetPhysicalDeviceProperties2") == 0 || strcmp(nome, "vkGetPhysicalDeviceProperties2KHR") == 0) {
++        g_props2_original = (PFN_vkGetPhysicalDeviceProperties2) real;
++        return (PFN_vkVoidFunction) ml_vkGetPhysicalDeviceProperties2;
++    }
++    return real;
++}
++
++void *vulkan_ponte_substituto(const char *symbol, void *original) {
++    if (strcmp(symbol, "vkGetInstanceProcAddr") != 0) return NULL;
++    if (g_gipa_original == NULL) {
++        g_gipa_original = (PFN_vkGetInstanceProcAddr) original;
++        LOGI("MineLauncher: ponte Vulkan ativa (vkGetInstanceProcAddr)");
++    }
++    return (void *) ml_vkGetInstanceProcAddr;
++}
