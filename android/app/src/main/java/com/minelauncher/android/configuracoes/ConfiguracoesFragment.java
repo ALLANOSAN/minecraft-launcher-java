@@ -78,10 +78,23 @@ public class ConfiguracoesFragment extends Fragment implements MainActivity.Perf
         min.setText(String.valueOf(p.getMinRam()));
         max.setText(String.valueOf(p.getMaxRam()));
         memoriaInfo.setText(getString(R.string.ml_limite_aparelho, limite));
-        String exigido = p.getGameVersion() == null ? getString(R.string.ml_instale_no_perfil)
-                : getString(R.string.ml_java_auto,
-                        JavaRequirement.forMinecraftVersion(p.getGameVersion()), p.getGameVersion());
+        String exigido;
+        if (p.getGameVersion() == null) {
+            exigido = getString(R.string.ml_instale_no_perfil);
+        } else {
+            int n = JavaRequirement.forMinecraftVersion(p.getGameVersion());
+            // O motor baixa o Java na primeira vez que o perfil é jogado
+            exigido = getString(R.string.ml_java_auto, n, p.getGameVersion())
+                    + getString(javaInstalado(n) ? R.string.ml_java_ja_instalado : R.string.ml_java_sera_baixado);
+        }
         java.setText(exigido + "\n\n" + javasInstalados());
+    }
+
+    private static boolean javaInstalado(int versao) {
+        for (net.kdt.pojavlaunch.multirt.Runtime r : net.kdt.pojavlaunch.multirt.MultiRTUtils.getInstalledRuntimes()) {
+            if (r.javaVersion == versao) return true;
+        }
+        return false;
     }
 
     /** Javas que o motor já baixou (External-21, External-25...). */
