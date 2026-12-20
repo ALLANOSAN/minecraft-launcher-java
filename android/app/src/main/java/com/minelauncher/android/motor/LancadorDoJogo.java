@@ -10,7 +10,6 @@ import com.minelauncher.utils.ProfilePaths;
 
 import net.kdt.pojavlaunch.JMinecraftVersionList;
 import net.kdt.pojavlaunch.NewJREUtil;
-import net.kdt.pojavlaunch.PojavProfile;
 import net.kdt.pojavlaunch.Tools;
 import net.kdt.pojavlaunch.lifecycle.ContextAwareDoneListener;
 import net.kdt.pojavlaunch.prefs.LauncherPreferences;
@@ -121,7 +120,11 @@ public final class LancadorDoJogo {
                     : UUID.nameUUIDFromBytes(("OfflinePlayer:" + origem.getName()).getBytes(StandardCharsets.UTF_8)).toString();
         }
         conta.save();
-        PojavProfile.setCurrentProfile(activity, origem.getName());
+        // O motor guarda a conta escolhida com apply() (assíncrono) e mata o
+        // processo do launcher quando o jogo abre: a gravação se perdia e o
+        // jogo entrava com a conta anterior. commit() grava antes de seguir.
+        activity.getSharedPreferences("pojav_profile", android.content.Context.MODE_PRIVATE)
+                .edit().putString("file", origem.getName()).commit();
     }
 
     private static void prepararPerfil(LaunchProfile perfil, String renderer) {
@@ -136,8 +139,9 @@ public final class LancadorDoJogo {
         mp.pojavRendererName = renderer;
         LauncherProfiles.mainProfileJson.profiles.put(CHAVE_PERFIL, mp);
         LauncherProfiles.write();
+        // commit(): o processo do launcher morre quando o jogo abre (ver prepararConta)
         LauncherPreferences.DEFAULT_PREF.edit()
                 .putString(LauncherPreferences.PREF_KEY_CURRENT_PROFILE, CHAVE_PERFIL)
-                .apply();
+                .commit();
     }
 }
