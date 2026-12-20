@@ -18,6 +18,10 @@ A lógica de versões, mods e contas é o `core`, o mesmo do launcher de PC
 - `android/patches`: as mudanças no Amethyst (lista abaixo).
 - `android/vendor/amethyst`: o Amethyst no commit fixo, com os patches (não versionado).
 
+As contas (offline e Microsoft, com os tokens) ficam em
+`ml_contas.json` na pasta privada do app (`Tools.DIR_DATA`), fora da
+`.minecraft` que outros apps conseguem ler.
+
 O app aceita a partir do Android 8. Nosso código usa sintaxe Java 8, porque o
 módulo do Amethyst compila com fonte 1.8. O `core` já chega compilado em Java 17.
 
@@ -139,6 +143,8 @@ Depois de editar algo em `android/vendor/amethyst`, gere um novo patch com
   substitutos das funções `spv*` que a LWJGL 3.4.3 exige do `libshaderc`, e a
   ponte Vulkan (`native_hooks/vulkan_ponte.c`) que entrega
   `VK_EXT_vertex_attribute_divisor` usando a `VK_KHR_` do driver
+- `0010-poc-conta-offline.patch`: a `PocActivity` lança com uma conta
+  offline (`GameProfile` do core)
 - `0009-minecraft-26-tela.patch`: SDL só em paisagem e swapchain Vulkan sem
   pré-rotação (o compositor do Android gira a imagem)
 
