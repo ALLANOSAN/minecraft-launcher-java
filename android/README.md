@@ -143,6 +143,9 @@ Depois de editar algo em `android/vendor/amethyst`, gere um novo patch com
   substitutos das funções `spv*` que a LWJGL 3.4.3 exige do `libshaderc`, e a
   ponte Vulkan (`native_hooks/vulkan_ponte.c`) que entrega
   `VK_EXT_vertex_attribute_divisor` usando a `VK_KHR_` do driver
+- `0011-java-exato.patch`: `NewJREUtil.tryDownloadRuntime` público, para o
+  launcher baixar o Java exato que a versão pede (o motor sozinho aceitaria
+  qualquer Java mais novo já instalado)
 - `0010-poc-conta-offline.patch`: a `PocActivity` lança com uma conta
   offline (`GameProfile` do core)
 - `0009-minecraft-26-tela.patch`: SDL só em paisagem e swapchain Vulkan sem

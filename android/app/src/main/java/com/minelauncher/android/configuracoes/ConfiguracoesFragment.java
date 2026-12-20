@@ -22,7 +22,13 @@ import com.minelauncher.launcher.JavaRequirement;
 import com.minelauncher.models.LaunchProfile;
 
 import net.kdt.pojavlaunch.R;
+import net.kdt.pojavlaunch.multirt.MultiRTUtils;
+import net.kdt.pojavlaunch.multirt.Runtime;
 import net.kdt.pojavlaunch.prefs.LauncherPreferences;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /** Tela Configurações: memória do perfil ativo, Java e preferências, como o settingsPane do PC. */
 public class ConfiguracoesFragment extends Fragment implements MainActivity.PerfilAtivoMudou {
@@ -91,7 +97,7 @@ public class ConfiguracoesFragment extends Fragment implements MainActivity.Perf
     }
 
     private static boolean javaInstalado(int versao) {
-        for (net.kdt.pojavlaunch.multirt.Runtime r : net.kdt.pojavlaunch.multirt.MultiRTUtils.getInstalledRuntimes()) {
+        for (Runtime r : MultiRTUtils.getInstalledRuntimes()) {
             if (r.javaVersion == versao) return true;
         }
         return false;
@@ -99,11 +105,12 @@ public class ConfiguracoesFragment extends Fragment implements MainActivity.Perf
 
     /** Javas que o motor já baixou (External-21, External-25...). */
     private String javasInstalados() {
-        java.util.List<net.kdt.pojavlaunch.multirt.Runtime> lista =
-                net.kdt.pojavlaunch.multirt.MultiRTUtils.getInstalledRuntimes();
+        // O campo "java" (TextView) esconde o pacote java.*: daí os imports
+        List<Runtime> lista = new ArrayList<>(MultiRTUtils.getInstalledRuntimes());
+        Collections.sort(lista, (a, b) -> Integer.compare(a.javaVersion, b.javaVersion));
         if (lista.isEmpty()) return getString(R.string.ml_nenhum_java);
         StringBuilder sb = new StringBuilder(getString(R.string.ml_javas_instalados));
-        for (net.kdt.pojavlaunch.multirt.Runtime r : lista) {
+        for (Runtime r : lista) {
             sb.append("\n").append(getString(R.string.ml_java_linha, r.javaVersion,
                     r.versionString != null ? r.versionString : r.name));
         }
