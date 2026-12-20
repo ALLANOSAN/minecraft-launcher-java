@@ -17,7 +17,10 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
+import com.minelauncher.android.contas.LoginMicrosoftDialog;
+import com.minelauncher.android.contas.LoginOfflineDialog;
 import com.minelauncher.android.motor.LancadorDoJogo;
+import com.minelauncher.models.GameProfile;
 import com.minelauncher.models.LaunchProfile;
 import com.minelauncher.profiles.ProfileManager;
 
@@ -33,8 +36,6 @@ import java.util.Map;
 public class MainActivity extends AppCompatActivity {
 
     private static final String ESTADO_TELA = "tela";
-    // A conta entra na 2c; até lá, offline com este nome.
-    private static final String CONTA = "Dev";
 
     private final Map<Tela, ImageButton> botoes = new EnumMap<>(Tela.class);
     private Tela atual;
@@ -50,14 +51,9 @@ public class MainActivity extends AppCompatActivity {
         telaCheia();
         montarBarraLateral();
         montarSeletorDePerfil();
+        montarConta();
         jogar = findViewById(R.id.ml_jogar);
-        jogar.setOnClickListener(v -> {
-            LaunchProfile perfil = Nucleo.get().perfis().getActiveProfile();
-            if (perfil == null || perfil.getGameVersion() == null) return;
-            // Evita lançar duas vezes com toque duplo
-            jogar.setEnabled(false);
-            LancadorDoJogo.lancar(this, perfil, CONTA, LancadorDoJogo.RENDERER_PADRAO, this::avisar);
-        });
+        jogar.setOnClickListener(v -> jogar());
         // O FragmentManager recria o fragment sozinho depois de girar a tela;
         // aqui só restauramos qual item fica marcado.
         Tela inicial = Tela.restaurar(savedInstanceState == null ? null
@@ -106,6 +102,90 @@ public class MainActivity extends AppCompatActivity {
                 WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
         barras.hide(WindowInsetsCompat.Type.systemBars());
         barras.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+    }
+
+    private void jogar() {
+        LaunchProfile perfil = Nucleo.get().perfis().getActiveProfile();
+        if (perfil == null || perfil.getGameVersion() == null) return;
+        GameProfile conta = Nucleo.get().contas().ativa();
+        if (conta == null) {
+            // Sem conta: como o PC, pede o nome offline e joga em seguida
+            LoginOfflineDialog.mostrar(this, this::jogar);
+            return;
+        }
+        // Evita lançar duas vezes com toque duplo
+        jogar.setEnabled(false);
+        LancadorDoJogo.lancar(this, perfil, conta, LancadorDoJogo.RENDERER_PADRAO, this::avisar);
+    }
+
+    /** Chip de conta (tocar = trocar conta) e menu ⋮ (entrar offline, Microsoft, remover), como no PC. */
+    private void montarConta() {
+        findViewById(R.id.ml_conta_chip).setOnClickListener(v -> {
+            android.widget.PopupMenu menu = new android.widget.PopupMenu(this, v);
+            List<GameProfile> contas = Nucleo.get().contas().contas();
+            if (contas.isEmpty()) {
+                menu.getMenu().add(R.string.ml_nenhuma_conta).setEnabled(false);
+            }
+            for (int i = 0; i < contas.size(); i++) {
+                GameProfile c = contas.get(i);
+                menu.getMenu().add(0, i, i, c.getName() + (c.isMicrosoft() ? "  · Microsoft" : "  · offline"));
+            }
+            menu.setOnMenuItemClickListener(item -> {
+                try {
+                    Nucleo.get().contas().ativar(contas.get(item.getItemId()).getUuid());
+                } catch (java.io.IOException e) {
+                    avisar(getString(R.string.ml_falha_login, e.getMessage()));
+                }
+                atualizarConta();
+                return true;
+            });
+            menu.show();
+        });
+        findViewById(R.id.ml_conta).setOnClickListener(v -> {
+            android.widget.PopupMenu menu = new android.widget.PopupMenu(this, v);
+            menu.getMenu().add(0, 1, 1, R.string.ml_entrar_offline);
+            menu.getMenu().add(0, 2, 2, R.string.ml_entrar_microsoft);
+            menu.getMenu().add(0, 3, 3, R.string.ml_remover_conta)
+                    .setEnabled(Nucleo.get().contas().ativa() != null);
+            menu.setOnMenuItemClickListener(item -> {
+                if (item.getItemId() == 1) LoginOfflineDialog.mostrar(this, null);
+                else if (item.getItemId() == 2) LoginMicrosoftDialog.mostrar(this);
+                else removerConta();
+                return true;
+            });
+            menu.show();
+        });
+        atualizarConta();
+    }
+
+    private void removerConta() {
+        GameProfile ativa = Nucleo.get().contas().ativa();
+        if (ativa == null) return;
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setMessage(getString(R.string.ml_remover_conta_pergunta, ativa.getName()))
+                .setPositiveButton(R.string.ml_remover, (d, w) -> {
+                    try {
+                        Nucleo.get().contas().remover(ativa.getUuid());
+                    } catch (java.io.IOException e) {
+                        avisar(getString(R.string.ml_falha_login, e.getMessage()));
+                    }
+                    atualizarConta();
+                })
+                .setNegativeButton(R.string.ml_cancelar, null)
+                .show();
+    }
+
+    /** Atualiza o chip de conta (inicial, nome, estado), como o account-chip do PC. */
+    public void atualizarConta() {
+        GameProfile c = Nucleo.get().contas().ativa();
+        String nome = c == null ? getString(R.string.ml_convidado) : c.getName();
+        ((android.widget.TextView) findViewById(R.id.ml_conta_inicial))
+                .setText(nome.substring(0, 1).toUpperCase(java.util.Locale.ROOT));
+        ((android.widget.TextView) findViewById(R.id.ml_conta_nome)).setText(nome);
+        ((android.widget.TextView) findViewById(R.id.ml_conta_estado)).setText(
+                c != null && c.isMicrosoft() ? R.string.ml_estado_microsoft : R.string.ml_estado_offline);
+        // Cada conta tem os seus perfis: trocar de conta troca a lista
+        if (jogar != null) atualizarPerfis();
     }
 
     private void montarSeletorDePerfil() {

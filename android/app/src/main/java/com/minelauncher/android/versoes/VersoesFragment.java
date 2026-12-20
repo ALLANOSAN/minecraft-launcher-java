@@ -163,8 +163,7 @@ public class VersoesFragment extends Fragment implements MainActivity.PerfilAtiv
         ProfileManager perfis = Nucleo.get().perfis();
         LaunchProfile ativo = perfis.getActiveProfile();
         if (ativo == null) {
-            perfis.addProfile(new LaunchProfile(id, id));
-            perfis.setActiveProfile(id);
+            Nucleo.get().novoPerfil(id, id);
             return id;
         }
         ativo.setGameVersion(id);

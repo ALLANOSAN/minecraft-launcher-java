@@ -33,6 +33,55 @@
             android:textSize="13sp"
             android:textStyle="bold" />
 
+        <!-- account-chip do PC: avatar com a inicial, nome e estado -->
+        <LinearLayout
+            android:id="@+id/ml_conta_chip"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:background="@drawable/ml_rail_item_bg"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="10dp">
+
+            <TextView
+                android:id="@+id/ml_conta_inicial"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:background="@drawable/ml_avatar_bg"
+                android:gravity="center"
+                android:textColor="@color/ml_sculk"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/ml_conta_nome"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:maxWidth="160dp"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:textColor="@color/ml_quartz"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/ml_conta_estado"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:textColor="@color/ml_gravel"
+                    android:textSize="10sp" />
+            </LinearLayout>
+        </LinearLayout>
+
         <ImageButton
             android:id="@+id/ml_conta"
             android:layout_width="40dp"
