@@ -78,8 +78,9 @@ public class ConfiguracoesFragment extends Fragment implements MainActivity.Perf
         min.setText(String.valueOf(p.getMinRam()));
         max.setText(String.valueOf(p.getMaxRam()));
         memoriaInfo.setText(getString(R.string.ml_limite_aparelho, limite));
-        java.setText(getString(R.string.ml_java_auto,
-                JavaRequirement.forMinecraftVersion(p.getGameVersion()), p.getGameVersion()));
+        java.setText(p.getGameVersion() == null ? getString(R.string.ml_instale_no_perfil)
+                : getString(R.string.ml_java_auto,
+                        JavaRequirement.forMinecraftVersion(p.getGameVersion()), p.getGameVersion()));
     }
 
     private void salvarMemoria() {

@@ -33,7 +33,15 @@
     <string name="ml_tentar_de_novo">Tentar de novo</string>
     <string name="ml_erro_lista">Não foi possível carregar a lista de versões: %1$s</string>
     <string name="ml_instalando">Baixando %1$s… %2$s</string>
-    <string name="ml_instalou">%1$s instalada. O perfil \"%1$s\" está ativo.</string>
+    <string name="ml_instalou">%1$s instalada no perfil \"%2$s\".</string>
+    <string name="ml_usar">Usar neste perfil</string>
+    <string name="ml_neste_perfil">Neste perfil</string>
+    <string name="ml_usando">Perfil \"%2$s\" agora usa a %1$s.</string>
+    <string name="ml_trocar_versao_titulo">Trocar a versão do perfil?</string>
+    <string name="ml_trocar_versao">O perfil \"%1$s\" usa a %2$s. Trocar para a %3$s? Os mods dele podem não funcionar na outra versão.</string>
+    <string name="ml_trocar">Trocar</string>
+    <string name="ml_perfil_sem_versao">Sem versão</string>
+    <string name="ml_instale_no_perfil">Instale uma versão neste perfil em Versões.</string>
     <string name="ml_erro_instalar">Falha ao instalar %1$s: %2$s</string>
     <string name="ml_nenhuma_versao">Nenhuma versão encontrada.</string>
 
@@ -45,7 +53,7 @@
     <string name="ml_cancelar">Cancelar</string>
     <string name="ml_instale_primeiro">Instale uma versão em Versões primeiro.</string>
     <string name="ml_ir_para_versoes">Ir para Versões</string>
-    <string name="ml_perfil_vazio_dica">Perfil vazio: depois coloque os mods na pasta dele ou pela tela de Mods.</string>
+    <string name="ml_perfil_vazio_dica">O perfil nasce vazio. Depois, com ele ativo, instale a versão do Minecraft em Versões e os mods em Mods.</string>
 
     <!-- Início (homePane do PC) -->
     <string name="ml_rotulo_versao">VERSÃO</string>

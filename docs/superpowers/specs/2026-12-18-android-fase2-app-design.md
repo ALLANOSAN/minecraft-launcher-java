@@ -150,6 +150,14 @@ Gson 2.10.1 e slf4j-api 2.0.11, as mesmas versões do `core/pom.xml`.
 | **2f** | Mods e modpacks: busca no Modrinth e no CurseForge e instalação pelo `core` |
 | **2g** | Aparência: skin, com visualizador |
 
+Decisão de 2026-12-20 (modelo de perfil): o **perfil é uma "caixa" com
+nome**. Ele nasce sem versão; a tela Versões instala (ou "usa", se já
+baixada) a versão **no perfil ativo**, pedindo confirmação se ele já tinha
+outra; os mods (2f) e os loaders (fase 4) também entram no perfil ativo. O
+JOGAR abre a versão do perfil com os mods dele e fica desabilitado em perfil
+sem versão. Sem nenhum perfil, instalar uma versão cria um com o nome dela.
+No PC continua o modelo antigo (instalar cria perfil com o nome da versão).
+
 Decisão de 2026-12-18: o usuário quer **todas as telas funcionando ainda na
 fase 2** e a criação de perfil vazio (no PC, só modpack cria perfil). O
 **Forge e os outros loaders** ficam na fase 4: instalar um loader no celular é

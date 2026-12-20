@@ -16,21 +16,6 @@
         android:inputType="text"
         android:maxLines="1" />
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:fontFamily="monospace"
-        android:text="@string/ml_versao"
-        android:textAllCaps="true"
-        android:textColor="@color/ml_gravel"
-        android:textSize="11sp" />
-
-    <Spinner
-        android:id="@+id/ml_novo_versao"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp" />
 
     <TextView
         android:layout_width="wrap_content"

@@ -78,10 +78,12 @@ public class InicioFragment extends Fragment implements MainActivity.PerfilAtivo
             return;
         }
         nome.setText(p.getName());
-        sub.setText(R.string.ml_sub_inicio);
-        versao.setText(p.getGameVersion());
+        boolean semVersao = p.getGameVersion() == null;
+        sub.setText(semVersao ? R.string.ml_instale_no_perfil : R.string.ml_sub_inicio);
+        versao.setText(semVersao ? getString(R.string.ml_perfil_sem_versao) : p.getGameVersion());
         memoria.setText(getString(R.string.ml_memoria_faixa, p.getMinRam(), p.getMaxRam()));
-        java.setText(getString(R.string.ml_java_n, JavaRequirement.forMinecraftVersion(p.getGameVersion())));
+        java.setText(semVersao ? getString(R.string.ml_traco)
+                : getString(R.string.ml_java_n, JavaRequirement.forMinecraftVersion(p.getGameVersion())));
         ultimaSessao.setText(formatar(p.getLastUsed()));
     }
 

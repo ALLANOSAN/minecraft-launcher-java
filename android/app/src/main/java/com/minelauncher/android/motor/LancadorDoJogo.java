@@ -43,6 +43,10 @@ public final class LancadorDoJogo {
 
     public static void lancar(Activity activity, LaunchProfile perfil, String conta, String renderer, Status status) {
         String versao = perfil.getGameVersion();
+        if (versao == null) {
+            status.mostrar("O perfil \"" + perfil.getName() + "\" ainda não tem versão. Instale uma em Versões.");
+            return;
+        }
         File json = new File(Tools.DIR_HOME_VERSION + "/" + versao + "/" + versao + ".json");
         if (!json.isFile()) {
             status.mostrar("Minecraft " + versao + " não está instalado. Instale na tela Versões.");

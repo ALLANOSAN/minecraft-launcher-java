@@ -18,20 +18,27 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Lista de versões: "Instalar" ou "Instalada"; uma instalação por vez. */
+/** Lista de versões: "Instalar", "Usar neste perfil" ou "Neste perfil"; uma instalação por vez. */
 class VersoesAdapter extends RecyclerView.Adapter<VersoesAdapter.Linha> {
 
-    interface AoInstalar {
-        void instalar(String id);
+    interface AoEscolher {
+        void escolher(String id, AcaoDaVersao acao);
     }
 
-    private final AoInstalar aoInstalar;
+    private final AoEscolher aoEscolher;
+    private String versaoDoPerfil;
     private List<VersionInfo> versoes = new ArrayList<>();
     private Set<String> instaladas = new HashSet<>();
     private String instalando;
 
-    VersoesAdapter(AoInstalar aoInstalar) {
-        this.aoInstalar = aoInstalar;
+    VersoesAdapter(AoEscolher aoEscolher) {
+        this.aoEscolher = aoEscolher;
+    }
+
+    /** Versão do perfil ativo (null = perfil sem versão ou nenhum perfil). */
+    void versaoDoPerfil(String versao) {
+        this.versaoDoPerfil = versao;
+        notifyDataSetChanged();
     }
 
     void mostrar(List<VersionInfo> versoes, Set<String> instaladas) {
@@ -64,11 +71,12 @@ class VersoesAdapter extends RecyclerView.Adapter<VersoesAdapter.Linha> {
         String data = v.getReleaseTime() != null && v.getReleaseTime().length() >= 10
                 ? v.getReleaseTime().substring(0, 10) : "";
         l.info.setText(v.getType() + "  " + data);
-        boolean instalada = instaladas.contains(v.getId());
-        l.acao.setText(instalada ? R.string.ml_instalada : R.string.ml_instalar);
-        l.acao.setEnabled(!instalada && instalando == null);
+        AcaoDaVersao acao = AcaoDaVersao.para(v.getId(), instaladas.contains(v.getId()), versaoDoPerfil);
+        l.acao.setText(acao == AcaoDaVersao.INSTALAR ? R.string.ml_instalar
+                : acao == AcaoDaVersao.USAR ? R.string.ml_usar : R.string.ml_neste_perfil);
+        l.acao.setEnabled(acao != AcaoDaVersao.NESTE_PERFIL && instalando == null);
         l.acao.setAlpha(l.acao.isEnabled() ? 1f : 0.45f);
-        l.acao.setOnClickListener(b -> aoInstalar.instalar(v.getId()));
+        l.acao.setOnClickListener(b -> aoEscolher.escolher(v.getId(), acao));
     }
 
     @Override

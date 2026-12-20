@@ -53,7 +53,7 @@ public class MainActivity extends AppCompatActivity {
         jogar = findViewById(R.id.ml_jogar);
         jogar.setOnClickListener(v -> {
             LaunchProfile perfil = Nucleo.get().perfis().getActiveProfile();
-            if (perfil == null) return;
+            if (perfil == null || perfil.getGameVersion() == null) return;
             // Evita lançar duas vezes com toque duplo
             jogar.setEnabled(false);
             LancadorDoJogo.lancar(this, perfil, CONTA, LancadorDoJogo.RENDERER_PADRAO, this::avisar);
@@ -85,7 +85,7 @@ public class MainActivity extends AppCompatActivity {
         runOnUiThread(() -> {
             Toast.makeText(this, texto, Toast.LENGTH_LONG).show();
             if (!texto.startsWith("Iniciando")) {
-                jogar.setEnabled(Nucleo.get().perfis().getActiveProfile() != null);
+                jogar.setEnabled(podeJogar());
             }
         });
     }
@@ -117,6 +117,7 @@ public class MainActivity extends AppCompatActivity {
                 ProfileManager perfis = Nucleo.get().perfis();
                 if (posicao < perfis.getProfiles().size()) {
                     perfis.setActiveProfile(perfis.getProfiles().get(posicao).getName());
+                    jogar.setEnabled(podeJogar());
                     avisarTelaAtual();
                 }
             }
@@ -141,8 +142,14 @@ public class MainActivity extends AppCompatActivity {
         if (ativo != null) seletorDePerfil.setSelection(Math.max(0, nomes.indexOf(ativo.getName())), false);
         seletorDePerfil.post(() -> preenchendoPerfis = false);
         seletorDePerfil.setEnabled(!vazio);
-        jogar.setEnabled(!vazio);
+        jogar.setEnabled(podeJogar());
         avisarTelaAtual();
+    }
+
+    /** Só joga perfil que já tem versão instalada (o perfil nasce vazio). */
+    private static boolean podeJogar() {
+        LaunchProfile ativo = Nucleo.get().perfis().getActiveProfile();
+        return ativo != null && ativo.getGameVersion() != null;
     }
 
     /** As telas que mostram o perfil ativo se atualizam por aqui. */

@@ -29,8 +29,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Tela Versões: lista oficial da Mojang e instalação vanilla pelo core, como no PC. */
-public class VersoesFragment extends Fragment {
+/**
+ * Tela Versões: lista oficial da Mojang. A versão escolhida vai para o perfil
+ * ativo (o perfil é uma "caixa" com nome; versão e mods entram nele).
+ */
+public class VersoesFragment extends Fragment implements MainActivity.PerfilAtivoMudou {
 
     /** Mesma opção do PC: "Mostrar snapshots na lista de versões". */
     public static final String PREF_SNAPSHOTS = "ml_snapshots";
@@ -50,7 +53,7 @@ public class VersoesFragment extends Fragment {
         progresso = v.findViewById(R.id.ml_versoes_progresso);
         RecyclerView lista = v.findViewById(R.id.ml_versoes_lista);
         lista.setLayoutManager(new LinearLayoutManager(requireContext()));
-        adaptador = new VersoesAdapter(this::instalar);
+        adaptador = new VersoesAdapter(this::escolher);
         lista.setAdapter(adaptador);
         tentar.setOnClickListener(b -> carregar());
         carregar();
@@ -72,6 +75,7 @@ public class VersoesFragment extends Fragment {
                 }
                 naTela(() -> {
                     adaptador.mostrar(lista, instaladas);
+                    adaptador.versaoDoPerfil(versaoDoPerfilAtivo());
                     status.setText(lista.isEmpty() ? getString(R.string.ml_nenhuma_versao) : "");
                 });
             } catch (Exception e) {
@@ -81,6 +85,44 @@ public class VersoesFragment extends Fragment {
                 });
             }
         });
+    }
+
+    @Override
+    public void perfilAtivoMudou() {
+        if (adaptador != null) adaptador.versaoDoPerfil(versaoDoPerfilAtivo());
+    }
+
+    private static String versaoDoPerfilAtivo() {
+        LaunchProfile ativo = Nucleo.get().perfis().getActiveProfile();
+        return ativo == null ? null : ativo.getGameVersion();
+    }
+
+    /** Se o perfil ativo já tem outra versão, confirma a troca antes. */
+    private void escolher(String id, AcaoDaVersao acao) {
+        LaunchProfile ativo = Nucleo.get().perfis().getActiveProfile();
+        Runnable seguir = () -> {
+            if (acao == AcaoDaVersao.INSTALAR) instalar(id);
+            else usar(id);
+        };
+        if (ativo != null && ativo.getGameVersion() != null && !ativo.getGameVersion().equals(id)) {
+            new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                    .setTitle(R.string.ml_trocar_versao_titulo)
+                    .setMessage(getString(R.string.ml_trocar_versao, ativo.getName(), ativo.getGameVersion(), id))
+                    .setPositiveButton(R.string.ml_trocar, (d, w) -> seguir.run())
+                    .setNegativeButton(R.string.ml_cancelar, null)
+                    .show();
+        } else {
+            seguir.run();
+        }
+    }
+
+    /** Versão já baixada: só passa a ser a do perfil ativo. */
+    private void usar(String id) {
+        String perfil = colocarNoPerfilAtivo(id);
+        adaptador.versaoDoPerfil(id);
+        status.setTextColor(ContextCompat.getColor(requireContext(), R.color.ml_clay));
+        status.setText(getString(R.string.ml_usando, id, perfil));
+        ((MainActivity) requireActivity()).atualizarPerfis();
     }
 
     private void instalar(String id) {
@@ -94,11 +136,12 @@ public class VersoesFragment extends Fragment {
                     progresso.setProgress((int) Math.round(pct * 100));
                     status.setText(getString(R.string.ml_instalando, id, msg));
                 }));
-                criarPerfilDaVersao(id);
+                String perfil = colocarNoPerfilAtivo(id);
                 naTela(() -> {
                     adaptador.terminou(id, true);
+                    adaptador.versaoDoPerfil(id);
                     progresso.setVisibility(View.INVISIBLE);
-                    status.setText(getString(R.string.ml_instalou, id));
+                    status.setText(getString(R.string.ml_instalou, id, perfil));
                     ((MainActivity) requireActivity()).atualizarPerfis();
                 });
             } catch (Exception e) {
@@ -111,15 +154,22 @@ public class VersoesFragment extends Fragment {
         });
     }
 
-    /** Como o PC: instalar uma versão cria o perfil com o mesmo nome e o deixa ativo. */
-    private static void criarPerfilDaVersao(String id) {
+    /**
+     * A versão vai para o perfil ativo. Sem nenhum perfil, cria um com o nome
+     * da versão (como o PC), para não travar quem ainda não criou perfil.
+     * Devolve o nome do perfil que recebeu a versão.
+     */
+    private static String colocarNoPerfilAtivo(String id) {
         ProfileManager perfis = Nucleo.get().perfis();
-        boolean existe = false;
-        for (LaunchProfile p : perfis.getProfiles()) {
-            if (p.getName().equalsIgnoreCase(id)) existe = true;
+        LaunchProfile ativo = perfis.getActiveProfile();
+        if (ativo == null) {
+            perfis.addProfile(new LaunchProfile(id, id));
+            perfis.setActiveProfile(id);
+            return id;
         }
-        if (!existe) perfis.addProfile(new LaunchProfile(id, id));
-        perfis.setActiveProfile(id);
+        ativo.setGameVersion(id);
+        perfis.save();
+        return ativo.getName();
     }
 
     private void erro(String texto) {
