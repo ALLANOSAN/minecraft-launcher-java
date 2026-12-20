@@ -109,4 +109,21 @@
     <string name="ml_java_sera_baixado">\u0020\u0020·\u0020\u0020será baixado ao jogar</string>
     <string name="ml_java_ja_instalado">\u0020\u0020·\u0020\u0020já instalado</string>
     <string name="ml_nenhum_java">Nenhum ainda: o launcher baixa o Java certo quando você joga.</string>
+    <!-- Mundos, Screenshots e Resource packs (2e) -->
+    <string name="ml_filtrar">Filtrar</string>
+    <string name="ml_abrir_pasta">Abrir pasta</string>
+    <string name="ml_atualizar">Atualizar</string>
+    <string name="ml_backup">Backup</string>
+    <string name="ml_abrir">Abrir</string>
+    <string name="ml_nenhum_perfil_ativo">Nenhum perfil ativo</string>
+    <string name="ml_vazio_mundos">Nenhum mundo neste perfil ainda.</string>
+    <string name="ml_vazio_screenshots">Nenhuma screenshot neste perfil.</string>
+    <string name="ml_vazio_resource_packs">Nenhum resource pack neste perfil.</string>
+    <string name="ml_nada_com_filtro">Nada com esse filtro.</string>
+    <string name="ml_fazendo_backup">Fazendo backup de %1$s...</string>
+    <string name="ml_backup_criado">Backup criado para %1$s</string>
+    <string name="ml_erro_backup">Erro no backup: %1$s</string>
+    <string name="ml_remover_pergunta">Remover "%1$s" deste perfil?</string>
+    <string name="ml_removido">%1$s removido.</string>
+    <string name="ml_erro_abrir">Nenhum app para abrir: %1$s</string>
 </resources>

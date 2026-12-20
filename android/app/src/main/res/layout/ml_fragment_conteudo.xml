@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- savesPane / screenshotsPane / resourcePacksPane do PC: título, subtítulo,
+     Filtrar + Abrir pasta + Atualizar, e a lista -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingStart="28dp"
+    android:paddingTop="20dp"
+    android:paddingEnd="28dp">
+
+    <TextView
+        android:id="@+id/ml_titulo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textColor="@color/ml_quartz"
+        android:textSize="@dimen/ml_titulo"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/ml_subtitulo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:textColor="@color/ml_clay"
+        android:textSize="@dimen/ml_subtitulo" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <EditText
+            android:id="@+id/ml_filtro"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:background="@drawable/ml_campo_bg"
+            android:hint="@string/ml_filtrar"
+            android:imeOptions="actionDone"
+            android:importantForAutofill="no"
+            android:inputType="text"
+            android:textColor="@color/ml_quartz"
+            android:textColorHint="@color/ml_gravel"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/ml_abrir_pasta"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginStart="8dp"
+            android:text="@string/ml_abrir_pasta"
+            android:textColor="@color/ml_clay" />
+
+        <Button
+            android:id="@+id/ml_atualizar"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:text="@string/ml_atualizar"
+            android:textColor="@color/ml_sculk" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/ml_vazio"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:gravity="center"
+        android:textColor="@color/ml_gravel"
+        android:textSize="14sp"
+        android:visibility="gone" />
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/ml_lista"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingBottom="12dp" />
+</LinearLayout>
