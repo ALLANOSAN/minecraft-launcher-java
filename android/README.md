@@ -134,6 +134,13 @@ Depois de editar algo em `android/vendor/amethyst`, gere um novo patch com
 - `0007-memoria-minima.patch`: `-Xms` vem da preferência `ml_ram_minima`
   (memória mínima do perfil), não mais igual ao `-Xmx`, para o G1 devolver
   memória ao sistema; a `PocActivity` lança por um `LaunchProfile`
+- `0008-minecraft-26-vulkan.patch`: Minecraft 26.3+ no motor — janela SDL
+  única (o MC pede janelas extras invisíveis e o Android só aceita uma),
+  substitutos das funções `spv*` que a LWJGL 3.4.3 exige do `libshaderc`, e a
+  ponte Vulkan (`native_hooks/vulkan_ponte.c`) que entrega
+  `VK_EXT_vertex_attribute_divisor` usando a `VK_KHR_` do driver
+- `0009-minecraft-26-tela.patch`: SDL só em paisagem e swapchain Vulkan sem
+  pré-rotação (o compositor do Android gira a imagem)
 
 ## Licença
 
