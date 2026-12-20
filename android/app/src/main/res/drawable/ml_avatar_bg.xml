@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- .avatar do PC -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/ml_basalt_lit" />
+    <stroke android:width="1dp" android:color="@color/ml_seam_lit" />
+    <corners android:radius="7dp" />
+</shape>

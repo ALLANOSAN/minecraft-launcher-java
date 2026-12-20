@@ -3,6 +3,8 @@ package com.minelauncher.android.motor;
 import android.app.Activity;
 
 import com.minelauncher.android.Nucleo;
+import com.minelauncher.auth.MicrosoftAuth;
+import com.minelauncher.models.GameProfile;
 import com.minelauncher.models.LaunchProfile;
 import com.minelauncher.utils.ProfilePaths;
 
@@ -41,7 +43,7 @@ public final class LancadorDoJogo {
 
     private LancadorDoJogo() {}
 
-    public static void lancar(Activity activity, LaunchProfile perfil, String conta, String renderer, Status status) {
+    public static void lancar(Activity activity, LaunchProfile perfil, GameProfile conta, String renderer, Status status) {
         String versao = perfil.getGameVersion();
         if (versao == null) {
             status.mostrar("O perfil \"" + perfil.getName() + "\" ainda não tem versão. Instale uma em Versões.");
@@ -59,17 +61,23 @@ public final class LancadorDoJogo {
                 .putInt(PREF_RAM_MINIMA, perfil.getMinRam())
                 .commit();
         LauncherPreferences.PREF_RAM_ALLOCATION = perfil.getMaxRam();
-        try {
-            prepararConta(activity, versao, conta);
-            prepararPerfil(perfil, renderer);
-        } catch (Exception e) {
-            status.mostrar("Falha ao preparar conta/perfil: " + e);
-            return;
-        }
         status.mostrar("Iniciando Minecraft " + versao + " com " + renderer + "...");
-        // Com conta local o MinecraftDownloader não instala o Java; fazemos aqui.
-        // Fora da thread de UI porque pode baixar o JRE (~28 MB).
+        // Fora da thread de UI: renovar a sessão Microsoft e baixar o JRE (~28 MB) usam rede.
         new Thread(() -> {
+            try {
+                renovarSeExpirou(conta);
+            } catch (Exception e) {
+                status.mostrar(activity.getString(net.kdt.pojavlaunch.R.string.ml_sessao_expirou));
+                return;
+            }
+            try {
+                prepararConta(activity, versao, conta);
+                prepararPerfil(perfil, renderer);
+            } catch (Exception e) {
+                status.mostrar("Falha ao preparar conta/perfil: " + e);
+                return;
+            }
+            // Com conta local o MinecraftDownloader não instala o Java; fazemos aqui.
             try {
                 JMinecraftVersionList.Version info = Tools.getVersionInfo(versao);
                 if (!NewJREUtil.installNewJreIfNeeded(activity, info)) {
@@ -88,16 +96,32 @@ public final class LancadorDoJogo {
         }, "ml-jre").start();
     }
 
-    private static void prepararConta(Activity activity, String versao, String nome) throws Exception {
+    /** Conta Microsoft com token vencido: renova pelo core (MS → Xbox → Minecraft) e salva. */
+    private static void renovarSeExpirou(GameProfile conta) throws Exception {
+        if (!conta.isMicrosoft() || !conta.isTokenExpired()) return;
+        new MicrosoftAuth().refreshTokens(conta);
+        Nucleo.get().contas().salvar();
+    }
+
+    /** Traduz a conta do launcher para a conta do motor (MinecraftAccount). */
+    private static void prepararConta(Activity activity, String versao, GameProfile origem) throws Exception {
         new File(Tools.DIR_ACCOUNT_NEW).mkdirs();
         MinecraftAccount conta = new MinecraftAccount();
-        conta.username = nome;
-        conta.accessToken = "0"; // "0" = conta local para o Amethyst
-        conta.profileId = UUID.nameUUIDFromBytes(
-                ("OfflinePlayer:" + nome).getBytes(StandardCharsets.UTF_8)).toString();
+        conta.username = origem.getName();
         conta.selectedVersion = versao;
+        if (origem.isMicrosoft()) {
+            conta.isMicrosoft = true;
+            conta.accessToken = origem.getAccessToken();
+            conta.msaRefreshToken = origem.getRefreshToken();
+            conta.expiresAt = origem.getTokenExpiry();
+            conta.profileId = origem.getUuid().toString();
+        } else {
+            conta.accessToken = "0"; // "0" = conta local para o Amethyst
+            conta.profileId = origem.getUuid() != null ? origem.getUuid().toString()
+                    : UUID.nameUUIDFromBytes(("OfflinePlayer:" + origem.getName()).getBytes(StandardCharsets.UTF_8)).toString();
+        }
         conta.save();
-        PojavProfile.setCurrentProfile(activity, nome);
+        PojavProfile.setCurrentProfile(activity, origem.getName());
     }
 
     private static void prepararPerfil(LaunchProfile perfil, String renderer) {

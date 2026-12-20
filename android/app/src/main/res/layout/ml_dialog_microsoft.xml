@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- device-code-card do PC -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="monospace"
+        android:letterSpacing="0.12"
+        android:text="@string/ml_login_microsoft"
+        android:textColor="@color/ml_gravel"
+        android:textSize="12sp" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="@string/ml_login_instrucoes"
+        android:textColor="@color/ml_clay"
+        android:textSize="14sp" />
+
+    <TextView
+        android:id="@+id/ml_ms_codigo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:background="@drawable/ml_campo_bg"
+        android:fontFamily="monospace"
+        android:letterSpacing="0.2"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:textColor="@color/ml_quartz"
+        android:textIsSelectable="true"
+        android:textSize="28sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/ml_ms_link"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:textColor="@color/ml_sculk"
+        android:textSize="15sp" />
+
+    <TextView
+        android:id="@+id/ml_ms_status"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/ml_aguardando_microsoft"
+        android:textColor="@color/ml_gravel"
+        android:textSize="12sp" />
+</LinearLayout>

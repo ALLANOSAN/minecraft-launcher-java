@@ -80,4 +80,26 @@
     <string name="ml_java_dica">Vazio = o launcher escolhe pela versão do jogo e pelos mods instalados.</string>
     <string name="ml_mostrar_snapshots">Mostrar snapshots na lista de versões</string>
     <string name="ml_crie_perfil_memoria">Crie um perfil para ajustar a memória.</string>
+
+    <!-- Conta (account-chip e menu do PC) -->
+    <string name="ml_convidado">Convidado</string>
+    <string name="ml_estado_offline">● OFFLINE</string>
+    <string name="ml_estado_microsoft">● MICROSOFT</string>
+    <string name="ml_trocar_conta">Trocar conta</string>
+    <string name="ml_entrar_offline">Entrar offline</string>
+    <string name="ml_entrar_microsoft">Entrar com Microsoft</string>
+    <string name="ml_remover_conta">Remover conta</string>
+    <string name="ml_remover_conta_pergunta">Remover a conta \"%1$s\"?</string>
+    <string name="ml_remover">Remover</string>
+    <string name="ml_nome_jogador">Digite seu nome de jogador:</string>
+    <string name="ml_entrar">Entrar</string>
+    <string name="ml_login_microsoft">LOGIN MICROSOFT</string>
+    <string name="ml_login_instrucoes">Acesse a URL abaixo e digite o código:</string>
+    <string name="ml_copiar_codigo">Copiar Código</string>
+    <string name="ml_copiado">Copiado!</string>
+    <string name="ml_aguardando_microsoft">Aguardando a confirmação na Microsoft…</string>
+    <string name="ml_conta_conectada">Conta conectada: %1$s</string>
+    <string name="ml_falha_login">Falha no login: %1$s</string>
+    <string name="ml_sessao_expirou">Sessão Microsoft expirou. Entre de novo pela conta (menu ⋮).</string>
+    <string name="ml_nenhuma_conta">Nenhuma conta. Use o menu ⋮.</string>
 </resources>

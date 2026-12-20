@@ -1,0 +1,14 @@
+diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PocActivity.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PocActivity.java
+index a25a75b53..74e35a941 100644
+--- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PocActivity.java
++++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PocActivity.java
+@@ -33,7 +33,8 @@ public class PocActivity extends Activity {
+ 
+         com.minelauncher.models.LaunchProfile perfil = new com.minelauncher.models.LaunchProfile("PoC " + VERSAO, VERSAO);
+         perfil.setGameDir("profiles/PoC");
+-        com.minelauncher.android.motor.LancadorDoJogo.lancar(this, perfil, CONTA, renderer, this::mostrar);
++        com.minelauncher.android.motor.LancadorDoJogo.lancar(this, perfil,
++                com.minelauncher.auth.OfflineAuth.createOfflineProfile(CONTA), renderer, this::mostrar);
+     }
+ 
+     @Override
