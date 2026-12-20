@@ -64,6 +64,14 @@ class JavaRequirementTest {
     }
 
     @Test
+    void forMinecraftVersion_numeracaoPorAnoPedeJava25() {
+        // Desde 2026 a Mojang numera pelo ano (26.1, 26.4.1); o JSON delas pede Java 25
+        assertEquals(25, JavaRequirement.forMinecraftVersion("26.1"));
+        assertEquals(25, JavaRequirement.forMinecraftVersion("26.4.1"));
+        assertEquals(21, JavaRequirement.forMinecraftVersion("1.21.11"));
+    }
+
+    @Test
     void forMinecraftVersion_unparseableFallsBackToModernDefault() {
         assertEquals(JavaRequirement.DEFAULT_JAVA, JavaRequirement.forMinecraftVersion("24w14a"));
         assertEquals(JavaRequirement.DEFAULT_JAVA, JavaRequirement.forMinecraftVersion(null));

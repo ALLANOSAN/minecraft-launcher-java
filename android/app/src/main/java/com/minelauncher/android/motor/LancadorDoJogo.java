@@ -69,16 +69,28 @@ public final class LancadorDoJogo {
                 status.mostrar(activity.getString(net.kdt.pojavlaunch.R.string.ml_sessao_expirou));
                 return;
             }
+            // Java exato da versão (o motor aceitaria qualquer um mais novo já instalado)
+            JMinecraftVersionList.Version info;
+            String javaDoPerfil;
+            try {
+                info = Tools.getVersionInfo(versao);
+                int java = JavaExato.para(info.javaVersion != null ? info.javaVersion.component : null,
+                        info.javaVersion != null ? info.javaVersion.majorVersion : 8);
+                status.mostrar("Preparando o Java " + java + " para o Minecraft " + versao + "…");
+                javaDoPerfil = garantirJava(activity, java);
+            } catch (Exception e) {
+                status.mostrar("Falha ao preparar o Java: " + e.getMessage());
+                return;
+            }
             try {
                 prepararConta(activity, versao, conta);
-                prepararPerfil(perfil, renderer);
+                prepararPerfil(perfil, renderer, javaDoPerfil);
             } catch (Exception e) {
                 status.mostrar("Falha ao preparar conta/perfil: " + e);
                 return;
             }
-            // Com conta local o MinecraftDownloader não instala o Java; fazemos aqui.
+            // Com conta local o MinecraftDownloader não instala o Java; o motor confere aqui.
             try {
-                JMinecraftVersionList.Version info = Tools.getVersionInfo(versao);
                 if (!NewJREUtil.installNewJreIfNeeded(activity, info)) {
                     status.mostrar("Não foi possível preparar o Java para o " + versao + ".");
                     return;
@@ -127,7 +139,20 @@ public final class LancadorDoJogo {
                 .edit().putString("file", origem.getName()).commit();
     }
 
-    private static void prepararPerfil(LaunchProfile perfil, String renderer) {
+    /**
+     * Baixa o Java exato se o celular não tem (o motor mostra o progresso em
+     * UNPACK_RUNTIME) e devolve o nome dele (ex.: External-17), ou null se essa
+     * versão do Java não existe para download (aí o motor escolhe sozinho).
+     */
+    private static String garantirJava(Activity activity, int java) {
+        String nome = net.kdt.pojavlaunch.multirt.MultiRTUtils.getExactJreName(java);
+        if (nome != null) return nome;
+        if (!NewJREUtil.isJavaVersionAvailableForDownload(java)) return null;
+        NewJREUtil.tryDownloadRuntime(activity, java);
+        return net.kdt.pojavlaunch.multirt.MultiRTUtils.getExactJreName(java);
+    }
+
+    private static void prepararPerfil(LaunchProfile perfil, String renderer, String java) {
         LauncherProfiles.load();
         // Pasta do perfil (profiles/<nome>, como no PC), no formato que o motor lê
         File pasta = ProfilePaths.gameDir(new File(Tools.DIR_GAME_NEW), perfil);
@@ -137,6 +162,7 @@ public final class LancadorDoJogo {
         mp.lastVersionId = perfil.getGameVersion();
         mp.gameDir = CaminhoDoMotor.relativo(new File(Tools.DIR_GAME_HOME), pasta);
         mp.pojavRendererName = renderer;
+        if (java != null) mp.javaDir = Tools.LAUNCHERPROFILES_RTPREFIX + java;
         LauncherProfiles.mainProfileJson.profiles.put(CHAVE_PERFIL, mp);
         LauncherProfiles.write();
         // commit(): o processo do launcher morre quando o jogo abre (ver prepararConta)

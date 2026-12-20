@@ -1,0 +1,14 @@
+diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/NewJREUtil.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/NewJREUtil.java
+index 76ca98ca1..2771ca19f 100644
+--- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/NewJREUtil.java
++++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/NewJREUtil.java
+@@ -178,7 +178,8 @@ public class NewJREUtil {
+     /**
+      * @return whether installation was successful or not
+      */
+-    private static void tryDownloadRuntime(Context activity, int javaVersion){
++    // MineLauncher: público para o launcher baixar o Java exato da versão
++    public static void tryDownloadRuntime(Context activity, int javaVersion){
+         if (!isOnline(activity)) throw new RuntimeException(activity.getString(R.string.multirt_no_internet));
+         String arch = archAsString(getDeviceArchitecture());
+         // Checks for using this method

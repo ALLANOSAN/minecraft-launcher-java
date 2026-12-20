@@ -26,6 +26,10 @@ import com.minelauncher.profiles.ProfileManager;
 
 import net.kdt.pojavlaunch.R;
 import net.kdt.pojavlaunch.lifecycle.ContextExecutor;
+import net.kdt.pojavlaunch.progresskeeper.ProgressKeeper;
+import net.kdt.pojavlaunch.progresskeeper.ProgressListener;
+
+import com.kdt.mcgui.ProgressLayout;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -67,20 +71,60 @@ public class MainActivity extends AppCompatActivity {
         // O listener de fim de download do motor abre o jogo por esta Activity
         ContextExecutor.setActivity(this);
         atualizarPerfis();
+        // Progresso do motor: download do Java e conferência dos arquivos do jogo
+        ProgressKeeper.addListener(ProgressLayout.UNPACK_RUNTIME, progressoDoMotor);
+        ProgressKeeper.addListener(ProgressLayout.DOWNLOAD_MINECRAFT, progressoDoMotor);
     }
 
     @Override
     protected void onPause() {
         super.onPause();
         ContextExecutor.clearActivity();
+        ProgressKeeper.removeListener(ProgressLayout.UNPACK_RUNTIME, progressoDoMotor);
+        ProgressKeeper.removeListener(ProgressLayout.DOWNLOAD_MINECRAFT, progressoDoMotor);
+    }
+
+    /** Mostra na barra de jogar o que o motor está fazendo (texto e porcentagem). */
+    private final ProgressListener progressoDoMotor = new ProgressListener() {
+        @Override
+        public void onProgressStarted() {
+            runOnUiThread(() -> findViewById(R.id.ml_progresso).setVisibility(android.view.View.VISIBLE));
+        }
+
+        @Override
+        public void onProgressUpdated(int progresso, int resid, Object... va) {
+            String texto;
+            if (resid > 0) texto = getString(resid, va);
+            else texto = va != null && va.length > 0 && va[0] != null ? String.valueOf(va[0]) : null;
+            runOnUiThread(() -> {
+                android.widget.ProgressBar barra = findViewById(R.id.ml_progresso);
+                barra.setVisibility(android.view.View.VISIBLE);
+                barra.setIndeterminate(progresso < 0);
+                if (progresso >= 0) barra.setProgress(progresso);
+                if (texto != null) status(texto, false);
+            });
+        }
+
+        @Override
+        public void onProgressEnded() {
+            runOnUiThread(() -> findViewById(R.id.ml_progresso).setVisibility(android.view.View.INVISIBLE));
+        }
+    };
+
+    /** Texto de status na barra de jogar; erro em magma. */
+    private void status(String texto, boolean erro) {
+        android.widget.TextView t = findViewById(R.id.ml_status);
+        t.setText(texto);
+        t.setTextColor(androidx.core.content.ContextCompat.getColor(this, erro ? R.color.ml_magma : R.color.ml_clay));
     }
 
     /** Mensagens do lançamento; em caso de falha, libera o JOGAR de novo. */
     private void avisar(String texto) {
         Log.i("MineLauncher", texto);
         runOnUiThread(() -> {
-            Toast.makeText(this, texto, Toast.LENGTH_LONG).show();
-            if (!texto.startsWith("Iniciando")) {
+            boolean andamento = texto.startsWith("Iniciando") || texto.startsWith("Preparando");
+            status(texto, !andamento);
+            if (!andamento) {
                 jogar.setEnabled(podeJogar());
             }
         });
