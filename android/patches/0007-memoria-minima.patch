@@ -1,0 +1,32 @@
+diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PocActivity.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PocActivity.java
+index 00a3df2e0..a25a75b53 100644
+--- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PocActivity.java
++++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/PocActivity.java
+@@ -31,7 +31,9 @@ public class PocActivity extends Activity {
+         String renderer = getIntent().getStringExtra(EXTRA_RENDERER);
+         if (renderer == null || renderer.isEmpty()) renderer = com.minelauncher.android.motor.LancadorDoJogo.RENDERER_PADRAO;
+ 
+-        com.minelauncher.android.motor.LancadorDoJogo.lancar(this, VERSAO, CONTA, renderer, this::mostrar);
++        com.minelauncher.models.LaunchProfile perfil = new com.minelauncher.models.LaunchProfile("PoC " + VERSAO, VERSAO);
++        perfil.setGameDir("profiles/PoC");
++        com.minelauncher.android.motor.LancadorDoJogo.lancar(this, perfil, CONTA, renderer, this::mostrar);
+     }
+ 
+     @Override
+diff --git a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/JREUtils.java b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/JREUtils.java
+index ceb12a509..370eb05fd 100644
+--- a/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/JREUtils.java
++++ b/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/JREUtils.java
+@@ -371,7 +371,11 @@ public class JREUtils {
+         purgeArg(userArgs, "-XX:ActiveProcessorCount");
+ 
+         //Add automatically generated args
+-        userArgs.add("-Xms" + LauncherPreferences.PREF_RAM_ALLOCATION + "M");
++        // MineLauncher: -Xms separado do -Xmx (pesquisa de desempenho, JEP 346):
++        // o G1 cresce sob demanda e devolve memória ao sistema.
++        int ramMinima = Math.min(LauncherPreferences.PREF_RAM_ALLOCATION,
++                LauncherPreferences.DEFAULT_PREF.getInt("ml_ram_minima", 512));
++        userArgs.add("-Xms" + ramMinima + "M");
+         userArgs.add("-Xmx" + LauncherPreferences.PREF_RAM_ALLOCATION + "M");
+         if(LOCAL_RENDERER != null) userArgs.add("-Dorg.lwjgl.opengl.libname=" + graphicsLib);
+ 

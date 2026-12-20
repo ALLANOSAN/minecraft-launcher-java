@@ -1,0 +1,111 @@
+diff --git a/app_pojavlauncher/src/main/jni/native_hooks/sdl_hook.c b/app_pojavlauncher/src/main/jni/native_hooks/sdl_hook.c
+index 18f821a19..974ff10d6 100644
+--- a/app_pojavlauncher/src/main/jni/native_hooks/sdl_hook.c
++++ b/app_pojavlauncher/src/main/jni/native_hooks/sdl_hook.c
+@@ -42,6 +42,10 @@ static bool custom_SDL_InitSubSystem_Func(SDL_InitFlags flags) {
+     // This is the normal for the launcher, the default in SDL is false.
+     SET_DLSYM_PTR(dlopen("libSDL3.so", RTLD_NOLOAD), SDL_SetHint);
+     if (SDL_SetHint_p) SDL_SetHint_p("SDL_RETURN_KEY_HIDES_IME", "true");
++    // MineLauncher: o jogo é sempre deitado. Sem esta dica o SDL do Android
++    // escolhe a orientação pela janela criada (no MC 26.3+ a primeira pode ser
++    // a janela utilitária invisível, ou redimensionável) e deixa a tela em pé.
++    if (SDL_SetHint_p) SDL_SetHint_p("SDL_ORIENTATIONS", "LandscapeLeft LandscapeRight");
+     // MineLauncher: o jogo é sempre deitado. O MC 26.3+ cria primeiro uma
+     // janela utilitária invisível (que vira a janela única) e o SDL do Android
+     // escolheria a orientação pelo tamanho dela, deixando a tela em pé.
+diff --git a/app_pojavlauncher/src/main/jni/native_hooks/vulkan_ponte.c b/app_pojavlauncher/src/main/jni/native_hooks/vulkan_ponte.c
+index e0451821d..feaa19238 100644
+--- a/app_pojavlauncher/src/main/jni/native_hooks/vulkan_ponte.c
++++ b/app_pojavlauncher/src/main/jni/native_hooks/vulkan_ponte.c
+@@ -29,6 +29,10 @@ static PFN_vkGetInstanceProcAddr g_gipa_original = NULL;
+ static PFN_vkEnumerateDeviceExtensionProperties g_enum_original = NULL;
+ static PFN_vkCreateDevice g_criar_original = NULL;
+ static PFN_vkGetPhysicalDeviceProperties2 g_props2_original = NULL;
++static PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR g_caps_original = NULL;
++static PFN_vkGetPhysicalDeviceSurfaceCapabilities2KHR g_caps2_original = NULL;
++static PFN_vkGetDeviceProcAddr g_gdpa_original = NULL;
++static PFN_vkCreateSwapchainKHR g_swapchain_original = NULL;
+ 
+ typedef struct {
+     VkStructureType sType;
+@@ -130,6 +134,57 @@ static VKAPI_ATTR void VKAPI_CALL ml_vkGetPhysicalDeviceProperties2(
+     }
+ }
+ 
++/*
++ * Rotação da tela. Com o celular deitado o Android informa
++ * currentTransform = ROTATE_90/270. O Minecraft, feito para PC, cria a
++ * swapchain com preTransform = currentTransform (o que significa "já
++ * desenhei girado"), mas desenha sem girar: a imagem sai em pé dentro da
++ * tela deitada. Informamos identidade e criamos a swapchain sem
++ * pré-rotação; o compositor do Android gira a imagem.
++ */
++static void sem_rotacao(VkSurfaceCapabilitiesKHR *caps) {
++    if (caps->supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR) {
++        caps->currentTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
++    }
++}
++
++static VKAPI_ATTR VkResult VKAPI_CALL ml_vkGetPhysicalDeviceSurfaceCapabilitiesKHR(
++        VkPhysicalDevice dispositivo, VkSurfaceKHR superficie, VkSurfaceCapabilitiesKHR *caps) {
++    VkResult r = g_caps_original(dispositivo, superficie, caps);
++    if (r == VK_SUCCESS) sem_rotacao(caps);
++    return r;
++}
++
++static VKAPI_ATTR VkResult VKAPI_CALL ml_vkGetPhysicalDeviceSurfaceCapabilities2KHR(
++        VkPhysicalDevice dispositivo, const VkPhysicalDeviceSurfaceInfo2KHR *info, VkSurfaceCapabilities2KHR *caps) {
++    VkResult r = g_caps2_original(dispositivo, info, caps);
++    if (r == VK_SUCCESS) sem_rotacao(&caps->surfaceCapabilities);
++    return r;
++}
++
++static VKAPI_ATTR VkResult VKAPI_CALL ml_vkCreateSwapchainKHR(
++        VkDevice dispositivo, const VkSwapchainCreateInfoKHR *info,
++        const VkAllocationCallbacks *alocador, VkSwapchainKHR *saida) {
++    VkSwapchainCreateInfoKHR copia = *info;
++    if (copia.preTransform != VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR) {
++        LOGI("MineLauncher: swapchain sem pré-rotação (preTransform %d -> identidade), %ux%u",
++             (int) copia.preTransform, copia.imageExtent.width, copia.imageExtent.height);
++        copia.preTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
++    }
++    return g_swapchain_original(dispositivo, &copia, alocador, saida);
++}
++
++static VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL ml_vkGetDeviceProcAddr(VkDevice dispositivo, const char *nome) {
++    PFN_vkVoidFunction real = g_gdpa_original(dispositivo, nome);
++    if (real == NULL || nome == NULL) return real;
++    if (strcmp(nome, "vkGetDeviceProcAddr") == 0) return (PFN_vkVoidFunction) ml_vkGetDeviceProcAddr;
++    if (strcmp(nome, "vkCreateSwapchainKHR") == 0) {
++        g_swapchain_original = (PFN_vkCreateSwapchainKHR) real;
++        return (PFN_vkVoidFunction) ml_vkCreateSwapchainKHR;
++    }
++    return real;
++}
++
+ static VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL ml_vkGetInstanceProcAddr(VkInstance instancia, const char *nome) {
+     PFN_vkVoidFunction real = g_gipa_original(instancia, nome);
+     if (real == NULL || nome == NULL) return real;
+@@ -146,6 +201,22 @@ static VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL ml_vkGetInstanceProcAddr(VkInsta
+         g_props2_original = (PFN_vkGetPhysicalDeviceProperties2) real;
+         return (PFN_vkVoidFunction) ml_vkGetPhysicalDeviceProperties2;
+     }
++    if (strcmp(nome, "vkGetPhysicalDeviceSurfaceCapabilitiesKHR") == 0) {
++        g_caps_original = (PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR) real;
++        return (PFN_vkVoidFunction) ml_vkGetPhysicalDeviceSurfaceCapabilitiesKHR;
++    }
++    if (strcmp(nome, "vkGetPhysicalDeviceSurfaceCapabilities2KHR") == 0) {
++        g_caps2_original = (PFN_vkGetPhysicalDeviceSurfaceCapabilities2KHR) real;
++        return (PFN_vkVoidFunction) ml_vkGetPhysicalDeviceSurfaceCapabilities2KHR;
++    }
++    if (strcmp(nome, "vkGetDeviceProcAddr") == 0) {
++        g_gdpa_original = (PFN_vkGetDeviceProcAddr) real;
++        return (PFN_vkVoidFunction) ml_vkGetDeviceProcAddr;
++    }
++    if (strcmp(nome, "vkCreateSwapchainKHR") == 0) {
++        g_swapchain_original = (PFN_vkCreateSwapchainKHR) real;
++        return (PFN_vkVoidFunction) ml_vkCreateSwapchainKHR;
++    }
+     return real;
+ }
+ 

@@ -142,13 +142,27 @@ Gson 2.10.1 e slf4j-api 2.0.11, as mesmas versões do `core/pom.xml`.
 
 | PR | Conteúdo |
 |---|---|
-| **2a** | patch 0004 + `core-gradle` + `core` compatível com Android 8 + `MainActivity` com barra do topo, barra lateral, telas vazias com título e subtítulo, tema do PC e JOGAR abrindo a 1.21.1 |
-| **2b** | Início, Versões e Configurações funcionando pelo `core` (perfis, instalar vanilla e Forge, memória) |
+| **2a** (#6, feito) | patches 0004 a 0006 + `core-gradle` + `core` compatível com Android 8 + `MainActivity` com barra do topo, barra lateral, telas vazias com título e subtítulo, tema do PC e JOGAR abrindo a 1.21.1 |
+| **2b** | Início, Versões (só vanilla) e Configurações pelo `core`; perfil ativo na barra de jogar; **criar perfil vazio** (nome + versão) para pôr mods depois; `-Xms` de 512 MB |
 | **2c** | Conta: offline e Microsoft (código de dispositivo do `MicrosoftAuth`, abrir `microsoft.com/link` por Intent) |
 | **2d** | Download automático do Java 8, 17 ou 21 pela versão do jogo |
+| **2e** | Mundos, Screenshots e Resource packs do perfil ativo (listar, abrir, apagar; backup dos mundos) |
+| **2f** | Mods e modpacks: busca no Modrinth e no CurseForge e instalação pelo `core` |
+| **2g** | Aparência: skin, com visualizador |
 
-Mods, Resource packs, Mundos, Screenshots e Aparência ganham conteúdo nas
-fases 3 a 5. A Aparência, com o visualizador 3D, fica por último.
+Decisão de 2026-12-20 (modelo de perfil): o **perfil é uma "caixa" com
+nome**. Ele nasce sem versão; a tela Versões instala (ou "usa", se já
+baixada) a versão **no perfil ativo**, pedindo confirmação se ele já tinha
+outra; os mods (2f) e os loaders (fase 4) também entram no perfil ativo. O
+JOGAR abre a versão do perfil com os mods dele e fica desabilitado em perfil
+sem versão. Sem nenhum perfil, instalar uma versão cria um com o nome dela.
+No PC continua o modelo antigo (instalar cria perfil com o nome da versão).
+
+Decisão de 2026-12-18: o usuário quer **todas as telas funcionando ainda na
+fase 2** e a criação de perfil vazio (no PC, só modpack cria perfil). O
+**Forge e os outros loaders** ficam na fase 4: instalar um loader no celular é
+rodar o instalador dele dentro do motor (`JavaGUILauncherActivity`), não um
+processo Java como no PC. Até lá, os perfis são vanilla.
 
 ## Compatibilidade do `core` com o Android 8
 

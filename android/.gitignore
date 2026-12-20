@@ -4,3 +4,5 @@ vendor/
 *.log
 # Evidências das provas no aparelho (logs e capturas de tela), não versionadas
 resultados/
+# Cache do Gradle do core-gradle
+core-gradle/.gradle/
