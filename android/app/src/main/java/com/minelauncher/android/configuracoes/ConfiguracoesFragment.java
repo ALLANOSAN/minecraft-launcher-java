@@ -78,9 +78,23 @@ public class ConfiguracoesFragment extends Fragment implements MainActivity.Perf
         min.setText(String.valueOf(p.getMinRam()));
         max.setText(String.valueOf(p.getMaxRam()));
         memoriaInfo.setText(getString(R.string.ml_limite_aparelho, limite));
-        java.setText(p.getGameVersion() == null ? getString(R.string.ml_instale_no_perfil)
+        String exigido = p.getGameVersion() == null ? getString(R.string.ml_instale_no_perfil)
                 : getString(R.string.ml_java_auto,
-                        JavaRequirement.forMinecraftVersion(p.getGameVersion()), p.getGameVersion()));
+                        JavaRequirement.forMinecraftVersion(p.getGameVersion()), p.getGameVersion());
+        java.setText(exigido + "\n\n" + javasInstalados());
+    }
+
+    /** Javas que o motor já baixou (External-21, External-25...). */
+    private String javasInstalados() {
+        java.util.List<net.kdt.pojavlaunch.multirt.Runtime> lista =
+                net.kdt.pojavlaunch.multirt.MultiRTUtils.getInstalledRuntimes();
+        if (lista.isEmpty()) return getString(R.string.ml_nenhum_java);
+        StringBuilder sb = new StringBuilder(getString(R.string.ml_javas_instalados));
+        for (net.kdt.pojavlaunch.multirt.Runtime r : lista) {
+            sb.append("\n").append(getString(R.string.ml_java_linha, r.javaVersion,
+                    r.versionString != null ? r.versionString : r.name));
+        }
+        return sb.toString();
     }
 
     private void salvarMemoria() {

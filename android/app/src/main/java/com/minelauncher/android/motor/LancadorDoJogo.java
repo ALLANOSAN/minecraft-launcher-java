@@ -79,6 +79,8 @@ public final class LancadorDoJogo {
             // Com conta local o MinecraftDownloader não instala o Java; fazemos aqui.
             try {
                 JMinecraftVersionList.Version info = Tools.getVersionInfo(versao);
+                status.mostrar("Preparando o Java " + (info.javaVersion != null
+                        ? info.javaVersion.majorVersion : "") + " para o Minecraft " + versao + "…");
                 if (!NewJREUtil.installNewJreIfNeeded(activity, info)) {
                     status.mostrar("Não foi possível preparar o Java para o " + versao + ".");
                     return;
