@@ -184,6 +184,8 @@ public class MainActivity extends AppCompatActivity {
         ((android.widget.TextView) findViewById(R.id.ml_conta_nome)).setText(nome);
         ((android.widget.TextView) findViewById(R.id.ml_conta_estado)).setText(
                 c != null && c.isMicrosoft() ? R.string.ml_estado_microsoft : R.string.ml_estado_offline);
+        // Cada conta tem os seus perfis: trocar de conta troca a lista
+        if (jogar != null) atualizarPerfis();
     }
 
     private void montarSeletorDePerfil() {

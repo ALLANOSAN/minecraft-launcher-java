@@ -42,8 +42,7 @@ public final class NovoPerfilDialog {
                 return;
             }
             String n = nome.getText().toString().trim();
-            perfis.addProfile(new LaunchProfile(n, null)); // sem versão até instalar uma
-            perfis.setActiveProfile(n);
+            Nucleo.get().novoPerfil(n, null); // sem versão até instalar uma
             activity.atualizarPerfis();
             dialogo.dismiss();
         }));

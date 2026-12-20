@@ -158,6 +158,13 @@ JOGAR abre a versão do perfil com os mods dele e fica desabilitado em perfil
 sem versão. Sem nenhum perfil, instalar uma versão cria um com o nome dela.
 No PC continua o modelo antigo (instalar cria perfil com o nome da versão).
 
+Decisão de 2026-12-20 (contas): **cada conta tem os seus perfis**. O arquivo
+de perfis fica em `.minecraft/contas/<uuid>/` e cada perfil em
+`contas/<uuid>/profiles/<nome>` (mundos, mods, configurações). Trocar de
+conta troca a lista; conta nova começa vazia. Versões, bibliotecas e assets
+continuam compartilhados na `.minecraft`. Os perfis anteriores foram
+migrados para a conta que estava ativa.
+
 Decisão de 2026-12-18: o usuário quer **todas as telas funcionando ainda na
 fase 2** e a criação de perfil vazio (no PC, só modpack cria perfil). O
 **Forge e os outros loaders** ficam na fase 4: instalar um loader no celular é
