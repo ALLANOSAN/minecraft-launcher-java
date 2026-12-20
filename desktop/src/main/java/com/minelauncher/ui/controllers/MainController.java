@@ -1,7 +1,7 @@
 package com.minelauncher.ui.controllers;
 
 import com.minelauncher.ui.services.AuthService;
-import com.minelauncher.ui.services.BackupService;
+import com.minelauncher.profiles.BackupService;
 import com.minelauncher.ui.services.VersionInstallationService;
 import com.minelauncher.ui.services.GameLaunchService;
 import com.minelauncher.ui.services.NavigationService;

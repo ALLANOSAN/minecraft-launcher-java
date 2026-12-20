@@ -7,6 +7,7 @@ import com.minelauncher.core.CoreConfig;
 import com.minelauncher.launcher.GameLauncher;
 import com.minelauncher.launcher.VersionManager;
 import com.minelauncher.mods.ModManager;
+import com.minelauncher.profiles.BackupService;
 import com.minelauncher.profiles.ProfileManager;
 import com.minelauncher.settings.DesktopCoreConfig;
 import com.minelauncher.settings.SettingsManager;

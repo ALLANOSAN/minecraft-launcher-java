@@ -1,4 +1,4 @@
-package com.minelauncher.ui.services;
+package com.minelauncher.profiles;
 
 import com.minelauncher.utils.FileUtils;
 import org.slf4j.Logger;
@@ -65,8 +65,7 @@ public class BackupService {
         File worldDir = new File(gameDir, "saves/" + worldName);
         if (!worldDir.exists()) return;
 
-        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmssSSS"));
-        File backupDir = new File(backupBaseDir, worldName + "_" + timestamp);
+        File backupDir = novaPasta(backupBaseDir, worldName);
 
         LOG.info("Iniciando backup de {} para {}", worldName, backupDir.getAbsolutePath());
 
@@ -99,8 +98,7 @@ public class BackupService {
     public void createSnapshot(File worldDir, File backupBaseDir) throws IOException {
         if (worldDir == null || !worldDir.exists()) return;
 
-        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmssSSS"));
-        File backupDir = new File(backupBaseDir, worldDir.getName() + "_" + timestamp);
+        File backupDir = novaPasta(backupBaseDir, worldDir.getName());
 
         LOG.info("Iniciando backup de {} para {}", worldDir.getName(), backupDir.getAbsolutePath());
 
@@ -114,5 +112,19 @@ public class BackupService {
             }
         }
         LOG.info("Backup concluído e rotacionado.");
+    }
+
+    /**
+     * Pasta do snapshot com data e hora. Dois backups no mesmo milissegundo
+     * (backup manual logo depois do automático) ganham um sufixo em vez de
+     * se misturarem na mesma pasta.
+     */
+    private static File novaPasta(File backupBaseDir, String nome) {
+        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmssSSS"));
+        File dir = new File(backupBaseDir, nome + "_" + timestamp);
+        for (int i = 2; dir.exists(); i++) {
+            dir = new File(backupBaseDir, nome + "_" + timestamp + "-" + i);
+        }
+        return dir;
     }
 }

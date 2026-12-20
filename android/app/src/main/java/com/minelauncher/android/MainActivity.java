@@ -331,6 +331,9 @@ public class MainActivity extends AppCompatActivity {
             case INICIO: return new com.minelauncher.android.inicio.InicioFragment();
             case VERSOES: return new com.minelauncher.android.versoes.VersoesFragment();
             case CONFIGURACOES: return new com.minelauncher.android.configuracoes.ConfiguracoesFragment();
+            case MUNDOS:
+            case SCREENSHOTS:
+            case RESOURCE_PACKS: return com.minelauncher.android.conteudo.ConteudoFragment.de(tela);
             default: return PaginaFragment.de(tela);
         }
     }

@@ -5,6 +5,7 @@ import com.minelauncher.launcher.GameLauncher;
 import com.minelauncher.launcher.VersionManager;
 import com.minelauncher.models.GameProfile;
 import com.minelauncher.models.LaunchProfile;
+import com.minelauncher.profiles.BackupService;
 import com.minelauncher.settings.SettingsManager;
 import java.io.File;
 import java.io.IOException;
