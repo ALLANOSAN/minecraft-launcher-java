@@ -72,20 +72,50 @@ class MicrosoftAuthTest {
 
     @Test
     void refreshAtualizaOsTokensDoPerfil() throws Exception {
-        MicrosoftAuth auth = new MicrosoftAuth(respondendo(200,
-                "{\"access_token\":\"a2\",\"refresh_token\":\"r2\",\"expires_in\":3600}"));
+        // O jogo precisa do token do Minecraft: a renovação refaz MS → XBL → XSTS → Minecraft
+        MicrosoftAuth auth = new MicrosoftAuth(respondendoPorUrl(Map.of(
+                "https://login.live.com/oauth20_token.srf",
+                "{\"access_token\":\"a2\",\"refresh_token\":\"r2\",\"expires_in\":3600}",
+                "https://user.auth.xboxlive.com/user/authenticate",
+                "{\"Token\":\"xbl2\",\"DisplayClaims\":{\"xui\":[{\"uhs\":\"uhs2\"}]}}",
+                "https://xsts.auth.xboxlive.com/xsts/authorize",
+                "{\"Token\":\"xsts2\"}",
+                "https://api.minecraftservices.com/authentication/login_with_xbox",
+                "{\"access_token\":\"mc2\"}")));
 
         GameProfile p = auth.refreshTokens(perfilComRefresh());
 
-        assertEquals("a2", p.getAccessToken());
+        assertEquals("mc2", p.getAccessToken());
         assertEquals("r2", p.getRefreshToken());
-        Request pedido = pedidos.get(0);
-        assertEquals("https://login.live.com/oauth20_token.srf", pedido.url().toString());
+        Request pedido = pedidoPara("https://login.live.com/oauth20_token.srf");
         assertEquals("POST", pedido.method());
         assertTrue(pedido.body().contentType().toString().startsWith("application/x-www-form-urlencoded"));
         assertTrue(corpoDe(pedido).contains("grant_type=refresh_token"));
         assertTrue(corpoDe(pedido).contains("refresh_token=r1"));
         assertTrue(corpoDe(pedido).contains("scope=service%3A%3Auser.auth.xboxlive.com%3A%3AMBI_SSL"));
+        assertTrue(corpoDe(pedidoPara("https://user.auth.xboxlive.com/user/authenticate")).contains("\"RpsTicket\":\"t=a2\""));
+    }
+
+    @Test
+    void perfilSemJavaDaMensagemClara() throws Exception {
+        // Sem o /minecraft/profile no mapa, o interceptor responde 404, como a Mojang
+        MicrosoftAuth auth = new MicrosoftAuth(respondendoPorUrl(Map.of(
+                "https://login.live.com/oauth20_connect.srf",
+                "{\"user_code\":\"ABCD\",\"verification_uri\":\"https://www.microsoft.com/link\","
+                        + "\"device_code\":\"dc1\",\"interval\":0,\"expires_in\":60}",
+                "https://login.live.com/oauth20_token.srf",
+                "{\"access_token\":\"ms1\",\"refresh_token\":\"r1\",\"expires_in\":3600}",
+                "https://user.auth.xboxlive.com/user/authenticate",
+                "{\"Token\":\"xbl1\",\"DisplayClaims\":{\"xui\":[{\"uhs\":\"uhs1\"}]}}",
+                "https://xsts.auth.xboxlive.com/xsts/authorize",
+                "{\"Token\":\"xsts1\"}",
+                "https://api.minecraftservices.com/authentication/login_with_xbox",
+                "{\"access_token\":\"mc1\"}")));
+
+        java.util.concurrent.ExecutionException e = assertThrows(java.util.concurrent.ExecutionException.class,
+                () -> auth.login(codigo -> { }).get());
+
+        assertTrue(e.getCause().getMessage().contains("não tem o Minecraft: Java Edition"), e.getCause().getMessage());
     }
 
     @Test

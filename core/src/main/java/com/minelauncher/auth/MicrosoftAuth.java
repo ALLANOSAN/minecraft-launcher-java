@@ -103,17 +103,8 @@ public class MicrosoftAuth {
                 // 2. Polling para obter o MS Token
                 TokenResponse msTokens = pollForMicrosoftToken(dcr);
 
-                // 3. Autenticar no Xbox Live (XBL)
-                JsonObject xblResponse = authenticateXBL(msTokens.accessToken);
-                String xblToken = JsonUtils.getStringOrThrow(xblResponse, "Token", "XBL");
-                String xblUserHash = extractUhsFromXbl(xblResponse);
-
-                // 4. Autenticar no XSTS
-                JsonObject xstsResponse = authenticateXSTS(xblToken);
-                String xstsToken = JsonUtils.getStringOrThrow(xstsResponse, "Token", "XSTS");
-
-                // 5. Obter Minecraft Access Token
-                String mcAccessToken = getMinecraftToken(xblUserHash, xstsToken);
+                // 3 a 5. Xbox Live (XBL), XSTS e token do Minecraft
+                String mcAccessToken = tokenDoMinecraft(msTokens.accessToken);
 
                 // 6. Buscar Perfil Minecraft
                 JsonObject profile = getMinecraftProfile(mcAccessToken);
@@ -185,7 +176,9 @@ public class MicrosoftAuth {
         String newRefresh = JsonUtils.getStringOrNull(json, "refresh_token");
         long expiresIn = JsonUtils.getIntOrDefault(json, "expires_in", 86400);
 
-        profile.setAccessToken(newAccess);
+        // O token renovado é da Microsoft; o jogo precisa do token do Minecraft,
+        // então a renovação refaz XBL → XSTS → Minecraft (antes gravava o da MS).
+        profile.setAccessToken(tokenDoMinecraft(newAccess));
         if (newRefresh != null) {
             // Microsoft rotaciona o refresh token; sempre usar o novo se vier
             profile.setRefreshToken(newRefresh);
@@ -273,6 +266,16 @@ public class MicrosoftAuth {
         throw new IOException("Tempo de login expirado");
     }
 
+    /** Cadeia Xbox Live → XSTS → Minecraft, a partir do token da Microsoft. */
+    private String tokenDoMinecraft(String msAccessToken) throws IOException, InterruptedException {
+        JsonObject xblResponse = authenticateXBL(msAccessToken);
+        String xblToken = JsonUtils.getStringOrThrow(xblResponse, "Token", "XBL");
+        String xblUserHash = extractUhsFromXbl(xblResponse);
+        JsonObject xstsResponse = authenticateXSTS(xblToken);
+        String xstsToken = JsonUtils.getStringOrThrow(xstsResponse, "Token", "XSTS");
+        return getMinecraftToken(xblUserHash, xstsToken);
+    }
+
     private JsonObject authenticateXBL(String msAccessToken) throws IOException, InterruptedException {
         JsonObject properties = new JsonObject();
         properties.addProperty("AuthMethod", "RPS");
@@ -346,6 +349,11 @@ public class MicrosoftAuth {
     private JsonObject getMinecraftProfile(String mcAccessToken) throws IOException, InterruptedException {
         Resposta response = enviar(new Request.Builder().url("https://api.minecraftservices.com/minecraft/profile")
                 .header("Authorization", "Bearer " + mcAccessToken).get().build());
+        if (response.status() == 404) {
+            // A Mojang responde 404 quando a conta não tem o Java (ou não criou o nome)
+            throw new IOException("Esta conta Microsoft não tem o Minecraft: Java Edition "
+                    + "(ou ainda não criou o nome de jogador).");
+        }
         if (response.status() != 200) {
             throw new IOException("Erro Perfil Minecraft (HTTP " + response.status() + "): " + response.corpo());
         }
